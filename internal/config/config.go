@@ -1,5 +1,5 @@
-// Package config loads leetbub settings from ~/.config/leetbub/config.toml
-// with environment variable overrides.
+// Package config loads leetbub settings from ~/.config/leetbub/config.toml,
+// falling back to environment variables for settings the file leaves empty.
 package config
 
 import (
@@ -68,10 +68,13 @@ func DefaultPaths() Paths {
 }
 
 const template = `# leetbub configuration
+#
+# Values set here win over environment variables; the env vars noted below
+# only fill in settings left empty or commented out.
 
 # Default LeetCode language slug for new problems (python3, cpp, golang, rust, java, ...).
-# Override per session with :lang <slug> or <space>cl.
-language = "python3"
+# Override per session with :lang <slug> or <space>cl. Env: LEETBUB_LANGUAGE
+# language = "python3"
 
 # Where solution files are written: <id>.<slug>.<ext>
 solutions_dir = "~/.local/share/leetbub/solutions"
@@ -97,14 +100,15 @@ csrftoken = ""
 browser = "auto"
 
 [ai]
-# OpenRouter. Env: OPENROUTER_API_KEY, LEETBUB_MODEL (or OPENROUTER_MODEL)
+# OpenRouter. Env: OPENROUTER_API_KEY, LEETBUB_MODEL (or OPENROUTER_MODEL), OPENROUTER_BASE_URL
 api_key = ""
-model = "anthropic/claude-sonnet-4.5"
-base_url = "https://openrouter.ai/api/v1"
+# model = "anthropic/claude-sonnet-4.5"
+# base_url = "https://openrouter.ai/api/v1"
 `
 
-// Load reads the config file (creating a commented template when missing)
-// and applies environment overrides and defaults.
+// Load reads the config file (creating a commented template when missing),
+// fills settings the file leaves empty from environment variables, then
+// applies defaults. The file always wins over the environment.
 func Load(p Paths) (*Config, error) {
 	// Defaults survive keys missing from the file.
 	cfg := &Config{AutoPairs: true, Images: "auto", InvertImages: true}
@@ -122,13 +126,12 @@ func Load(p Paths) (*Config, error) {
 		}
 	}
 
-	envStr(&cfg.Language, "LEETBUB_LANGUAGE")
-	envStr(&cfg.LeetCode.Session, "LEETCODE_SESSION")
-	envStr(&cfg.LeetCode.CSRFToken, "LEETCODE_CSRFTOKEN")
-	envStr(&cfg.AI.APIKey, "OPENROUTER_API_KEY")
-	envStr(&cfg.AI.Model, "OPENROUTER_MODEL")
-	envStr(&cfg.AI.Model, "LEETBUB_MODEL")
-	envStr(&cfg.AI.BaseURL, "OPENROUTER_BASE_URL")
+	envFallback(&cfg.Language, "LEETBUB_LANGUAGE")
+	envFallback(&cfg.LeetCode.Session, "LEETCODE_SESSION")
+	envFallback(&cfg.LeetCode.CSRFToken, "LEETCODE_CSRFTOKEN")
+	envFallback(&cfg.AI.APIKey, "OPENROUTER_API_KEY")
+	envFallback(&cfg.AI.Model, "LEETBUB_MODEL", "OPENROUTER_MODEL")
+	envFallback(&cfg.AI.BaseURL, "OPENROUTER_BASE_URL")
 
 	if cfg.Language == "" {
 		cfg.Language = DefaultLanguage
@@ -154,9 +157,17 @@ func Load(p Paths) (*Config, error) {
 	return cfg, nil
 }
 
-func envStr(dst *string, key string) {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		*dst = v
+// envFallback sets *dst from the first non-empty env var, only if the config
+// file left it empty.
+func envFallback(dst *string, keys ...string) {
+	if strings.TrimSpace(*dst) != "" {
+		return
+	}
+	for _, k := range keys {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			*dst = v
+			return
+		}
 	}
 }
 

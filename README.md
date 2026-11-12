@@ -27,11 +27,11 @@ You can browse problems without signing in. Running and submitting code needs yo
 
 - **Automatic:** on first start leetbub reads `LEETCODE_SESSION` and `csrftoken` from Brave Origin, Brave, or Chrome. macOS asks for keychain access to "Brave Safe Storage" / "Chrome Safe Storage". Click *Always Allow* so it doesn't ask every time. Imported cookies go to `~/.local/share/leetbub/auth.json` (mode 0600). When they expire, leetbub imports them again.
 - **Manual:** `<space>Li` opens a browser picker, and `<space>Lp` lets you paste the cookies.
-- **Env/config:** set `LEETCODE_SESSION` and `LEETCODE_CSRFTOKEN`, or the `[leetcode]` keys in the config file.
+- **Env/config:** set the `[leetcode]` keys in the config file, or `LEETCODE_SESSION` and `LEETCODE_CSRFTOKEN`.
 
 ## AI tutor
 
-The tutor uses OpenRouter. Set `OPENROUTER_API_KEY`, and optionally `LEETBUB_MODEL` (default `anthropic/claude-sonnet-4.5`), or use the `[ai]` section of the config file. It can read the problem, your code (with line numbers), your testcases, your recent run/submit results, and the official hints. By default it gives hints and guidance. It only writes a full solution when you ask for one (`<space>aS`). To put its last code block into the editor, press `p` in the Tutor pane or `<space>ap` anywhere. `u` undoes the change.
+The tutor uses OpenRouter. Put your key in the `[ai]` section of the config file (`api_key`, and optionally `model`, default `anthropic/claude-sonnet-4.5`), or set `OPENROUTER_API_KEY` / `LEETBUB_MODEL`. It can read the problem, your code (with line numbers), your testcases, your recent run/submit results, and the official hints. By default it gives hints and guidance. It only writes a full solution when you ask for one (`<space>aS`). To put its last code block into the editor, press `p` in the Tutor pane or `<space>ap` anywhere. `u` undoes the change.
 
 ## Config
 
@@ -51,6 +51,8 @@ browser = "auto"   # auto | brave-origin | brave | chrome | none
 [ai]
 model = "anthropic/claude-sonnet-4.5"
 ```
+
+Values in the config file win over environment variables. These variables only fill in settings the file leaves empty or commented out: `OPENROUTER_API_KEY`, `LEETBUB_MODEL` (or `OPENROUTER_MODEL`), `OPENROUTER_BASE_URL`, `LEETBUB_LANGUAGE`, `LEETCODE_SESSION`, and `LEETCODE_CSRFTOKEN`.
 
 Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/.cache/leetbub` (problem list, descriptions, images). XDG variables are honored.
 
