@@ -51,6 +51,10 @@ func (m *Model) setFocus(p pane) {
 	}
 }
 
+func (m *Model) setAutoPairs(on bool) {
+	m.code.AutoPairs, m.tests.AutoPairs = on, on
+}
+
 func (m *Model) cycleFocus(d int) {
 	m.setFocus(pane((int(m.focus) + d + int(paneCount)) % int(paneCount)))
 }
@@ -454,6 +458,7 @@ func (m *Model) onConfigEdited(msg configEditedMsg) tea.Cmd {
 		return m.notifyErr("config", err)
 	}
 	m.cfg = cfg
+	m.setAutoPairs(cfg.AutoPairs)
 	m.agent.APIKey, m.agent.Model, m.agent.BaseURL = cfg.AI.APIKey, cfg.AI.Model, strings.TrimRight(cfg.AI.BaseURL, "/")
 	if cfg.LeetCode.Session != "" && cfg.LeetCode.CSRFToken != "" {
 		m.lc.SetAuth(cfg.LeetCode.Session, cfg.LeetCode.CSRFToken)

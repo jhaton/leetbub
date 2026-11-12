@@ -102,6 +102,14 @@ func buildLeaderTree() *keyNode {
 		group("u", "ui",
 			act("z", "Zoom pane", func(m *Model) tea.Cmd { m.zoom = !m.zoom; return nil }),
 			act("r", "Toggle relative numbers", func(m *Model) tea.Cmd { m.code.RelNumbers = !m.code.RelNumbers; return nil }),
+			act("p", "Toggle auto pairs", func(m *Model) tea.Cmd {
+				m.setAutoPairs(!m.code.AutoPairs)
+				state := "off"
+				if m.code.AutoPairs {
+					state = "on"
+				}
+				return m.notify("info", "auto pairs "+state)
+			}),
 			act("C", "Edit config", (*Model).editConfig),
 		),
 		group("w", "windows",

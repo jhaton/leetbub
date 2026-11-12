@@ -51,6 +51,9 @@ type Editor struct {
 	Indent      string
 	RelNumbers  bool
 	ShowNumbers bool
+	// AutoPairs inserts closing brackets/quotes and skips over typed closers
+	// (like LazyVim's mini.pairs).
+	AutoPairs bool
 }
 
 func New() *Editor {
@@ -59,6 +62,7 @@ func New() *Editor {
 		Indent:      "    ",
 		RelNumbers:  true,
 		ShowNumbers: true,
+		AutoPairs:   true,
 		hlVer:       -1,
 		style:       styles.Get("tokyonight-night"),
 	}
@@ -314,6 +318,9 @@ func (e *Editor) handleInsert(k tea.KeyPressMsg) {
 			return
 		}
 		r := []rune(k.Text)
+		if len(r) == 1 && e.AutoPairs && e.typePair(r[0]) {
+			break
+		}
 		e.insertRunes(r)
 		if len(r) == 1 && strings.ContainsRune("}])", r[0]) {
 			e.autoDedent()
@@ -331,6 +338,39 @@ func (e *Editor) insertRunes(r []rune) {
 	nl = append(nl, line[e.col:]...)
 	e.lines[e.row] = nl
 	e.col += len(r)
+}
+
+var pairs = map[rune]rune{'(': ')', '[': ']', '{': '}', '"': '"', '\'': '\'', '`': '`'}
+
+func isWord(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
+
+// typePair handles auto-pairing for a typed rune. It returns false when the
+// rune should be inserted normally.
+func (e *Editor) typePair(r rune) bool {
+	line := e.lines[e.row]
+	var prev, next rune
+	if e.col > 0 {
+		prev = line[e.col-1]
+	}
+	if e.col < len(line) {
+		next = line[e.col]
+	}
+	// Typing a closer (or closing quote) in front of the same char steps over it.
+	if next == r && strings.ContainsRune(")]}\"'`", r) {
+		e.col++
+		return true
+	}
+	closer, ok := pairs[r]
+	if !ok || isWord(next) || prev == '\\' {
+		return false
+	}
+	// Quotes: don't pair after a word char (apostrophes: "don't") or a quote ('''/""").
+	if closer == r && (isWord(prev) || prev == r) {
+		return false
+	}
+	e.insertRunes([]rune{r, closer})
+	e.col--
+	return true
 }
 
 func leadingWS(l []rune) []rune {
@@ -379,6 +419,12 @@ func (e *Editor) backspace() {
 		e.lines[e.row-1] = append(prev, line...)
 		e.lines = append(e.lines[:e.row], e.lines[e.row+1:]...)
 		e.row--
+		return
+	}
+	// Deleting the opener of an empty auto-pair removes both halves.
+	if e.AutoPairs && e.col < len(line) && pairs[line[e.col-1]] == line[e.col] {
+		e.lines[e.row] = append(line[:e.col-1:e.col-1], line[e.col+1:]...)
+		e.col--
 		return
 	}
 	n := 1

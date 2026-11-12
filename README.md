@@ -41,6 +41,7 @@ The tutor uses OpenRouter. Set `OPENROUTER_API_KEY`, and optionally `LEETBUB_MOD
 language = "python3"                              # default language; :lang <slug> per problem
 solutions_dir = "~/.local/share/leetbub/solutions" # <id>.<slug>.<ext>
 editor = ""                                       # <space>e; falls back to $VISUAL, $EDITOR, nvim
+auto_pairs = true                                 # auto-close ( [ { " ' `; toggle with <space>up
 
 [leetcode]
 browser = "auto"   # auto | brave-origin | brave | chrome | none
@@ -59,6 +60,7 @@ Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/
 | --- | --- |
 | `1`–`6`, `tab`, `ctrl+h/j/k/l` | focus panes (in editor panes, digits are vim counts) |
 | `+` / `<space>wm` | zoom pane |
+| `<space>up` | toggle bracket/quote auto-pairing |
 | `<space><space>` | fuzzy-find a problem |
 | `/` | filter the list by number or fuzzy name; `/42⏎` opens #42 |
 | `d` / `s` / `t` (Problems) | difficulty / status / tag filters |

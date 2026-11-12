@@ -23,6 +23,7 @@ type Config struct {
 	Language     string         `toml:"language"`
 	SolutionsDir string         `toml:"solutions_dir"`
 	Editor       string         `toml:"editor"`
+	AutoPairs    bool           `toml:"auto_pairs"`
 	LeetCode     LeetCodeConfig `toml:"leetcode"`
 	AI           AIConfig       `toml:"ai"`
 }
@@ -75,6 +76,9 @@ solutions_dir = "~/.local/share/leetbub/solutions"
 # Command used by <space>e. Falls back to $VISUAL, $EDITOR, nvim, vim, vi.
 editor = ""
 
+# Auto-close brackets and quotes in the editor (toggle with <space>up).
+auto_pairs = true
+
 [leetcode]
 # Cookies are auto-imported from your browser when these are empty.
 # Env: LEETCODE_SESSION, LEETCODE_CSRFTOKEN
@@ -93,7 +97,7 @@ base_url = "https://openrouter.ai/api/v1"
 // Load reads the config file (creating a commented template when missing)
 // and applies environment overrides and defaults.
 func Load(p Paths) (*Config, error) {
-	cfg := &Config{}
+	cfg := &Config{AutoPairs: true} // defaults survive keys missing from the file
 	data, err := os.ReadFile(p.ConfigFile)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

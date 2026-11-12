@@ -225,6 +225,7 @@ func New(cfg *config.Config, paths config.Paths) *Model {
 		matches: map[int][]int{},
 	}
 	m.tests.RelNumbers = false
+	m.setAutoPairs(cfg.AutoPairs)
 
 	session, csrf := cfg.LeetCode.Session, cfg.LeetCode.CSRFToken
 	if session == "" || csrf == "" {
