@@ -260,6 +260,9 @@ func (m *Model) viewProblems(w, h int, focused bool) string {
 	if m.statFilter > 0 {
 		tags = append(tags, sMagenta.Render(statNames[m.statFilter]))
 	}
+	if m.list != nil {
+		tags = append(tags, sBlue.Render("≡ "+m.list.name))
+	}
 	if m.tagFilter != "" {
 		tags = append(tags, sCyan.Render("#"+m.tagFilter))
 	}
@@ -269,6 +272,9 @@ func (m *Model) viewProblems(w, h int, focused bool) string {
 	footer := ""
 	if len(m.filtered) > 0 {
 		footer = sDim.Render(fmt.Sprintf(" %d of %d ", m.probCursor+1, len(m.filtered)))
+		if p := m.selectedProblem(); p != nil && m.list != nil && m.list.section[p.Slug] != "" {
+			footer = sBlue.Render(" "+m.list.section[p.Slug]) + sDim.Render(" ·") + footer
+		}
 	}
 	if m.loadingList && len(m.problems) > 0 {
 		footer = sDim.Render(" "+m.spinner()+" syncing ") + footer

@@ -117,8 +117,7 @@ func (m *Model) onProblems(msg problemsMsg) tea.Cmd {
 	if p := m.selectedProblem(); p != nil {
 		sel = p.Slug
 	}
-	m.problems = msg.probs
-	m.refilter()
+	m.setProblems(msg.probs)
 	if sel != "" {
 		m.revealProblem(sel)
 	}
@@ -144,7 +143,7 @@ func (m *Model) cycleStatus() {
 }
 
 func (m *Model) clearFilters() {
-	m.query, m.diffFilter, m.statFilter, m.tagFilter = "", 0, 0, ""
+	m.query, m.diffFilter, m.statFilter, m.tagFilter, m.list = "", 0, 0, "", nil
 	m.refilter()
 	if m.q != nil {
 		m.revealProblem(m.q.Slug)
@@ -865,6 +864,7 @@ func (m *Model) onUserStatus(msg userStatusMsg) tea.Cmd {
 	if was {
 		return m.notify("ok", "signed in as "+m.username)
 	}
+	m.plans, m.myLists = nil, nil // refetch lists with the signed-in session
 	cmds := []tea.Cmd{m.notify("ok", "signed in as "+m.username), m.loadSubmissions(true)}
 	if !m.loadingList {
 		m.loadingList = true

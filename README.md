@@ -70,6 +70,8 @@ Problem diagrams render inline in the Description pane in terminals that support
 | `<space><space>` | fuzzy-find a problem |
 | `/` | filter the list by number or fuzzy name; `/42⏎` opens #42 |
 | `d` / `s` / `t` (Problems) | difficulty / status / tag filters |
+| `<space>fl` / `:list` | narrow the list to one of your LeetCode lists or a study plan (LeetCode 75, Top Interview 150, SQL 50, …), in list order with section names |
+| `<space>fS` / `:filter sql` | SQL (Database) problems; their inputs and outputs render as tables in the Result tab |
 | `<space>r` / `<space>s` | run against the testcases / submit (asks first) |
 | `<space>cl` / `:lang cpp` | change language |
 | `<space>e` | open the solution in `$EDITOR`; reloads when you exit |
@@ -79,4 +81,4 @@ Problem diagrams render inline in the Description pane in terminals that support
 | `enter` (History) | load that entry's code into the editor and show its result; code that would be lost is first saved as a `✎ Draft` entry |
 | `H` / `I` (Description) | reveal the next official hint / open image in viewer |
 | `i` (Tutor) | ask; `<space>ah` hint, `<space>ae` explain the result, `<space>ar` review |
-| `:` | commands: `open`, `lang`, `run`, `submit`, `random`, `filter`, `ask`, `model`, `import`, `login`, `w`, `q`, … |
+| `:` | commands: `open`, `lang`, `run`, `submit`, `random`, `filter`, `list`, `ask`, `model`, `import`, `login`, `w`, `q`, … |

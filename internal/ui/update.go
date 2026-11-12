@@ -69,6 +69,10 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onAI(msg)
 	case aiClosedMsg:
 		return m, m.onAIClosed(msg)
+	case listsMsg:
+		return m, m.onLists(msg)
+	case listDetailMsg:
+		return m, m.onListDetail(msg)
 	case editorDoneMsg:
 		return m, m.onEditorDone(msg)
 	case configEditedMsg:
@@ -238,7 +242,7 @@ func (m *Model) keyPane(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		case "o":
 			return m.openBrowser(), true
 		case "esc":
-			if m.query == "" && m.diffFilter == 0 && m.statFilter == 0 && m.tagFilter == "" {
+			if m.query == "" && m.diffFilter == 0 && m.statFilter == 0 && m.tagFilter == "" && m.list == nil {
 				return nil, false
 			}
 			m.clearFilters()

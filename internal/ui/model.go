@@ -104,6 +104,15 @@ type Model struct {
 	statFilter  int // 0 all, 1 todo, 2 solved, 3 attempted
 	tagFilter   string
 	loadingList bool
+	slugIdx     map[string]int
+
+	// problem lists (user favorites and study plans)
+	plans             []leetcode.ProblemList
+	myLists           []leetcode.ProblemList
+	listDetails       map[string]*leetcode.ListDetail
+	list              *activeList
+	listPickerPending bool
+	listPickerQuery   string
 
 	// current problem
 	q          *leetcode.Question
@@ -223,21 +232,22 @@ type (
 func New(cfg *config.Config, paths config.Paths) *Model {
 	st := store.New(cfg.SolutionsDir, paths.DataDir, paths.CacheDir)
 	m := &Model{
-		cfg:        cfg,
-		paths:      paths,
-		st:         st,
-		agent:      ai.NewClient(cfg.AI.APIKey, cfg.AI.Model, cfg.AI.BaseURL),
-		state:      st.LoadState(),
-		focus:      paneProblems,
-		main:       paneEditor,
-		lang:       cfg.Language,
-		code:       editor.New(),
-		tests:      editor.New(),
-		chats:      map[string]*chatState{},
-		matches:    map[int][]int{},
-		images:     map[string]*imageState{},
-		imgWidths:  map[string]int{},
-		subDetails: map[string]*leetcode.SubmissionDetail{},
+		cfg:         cfg,
+		paths:       paths,
+		st:          st,
+		agent:       ai.NewClient(cfg.AI.APIKey, cfg.AI.Model, cfg.AI.BaseURL),
+		state:       st.LoadState(),
+		focus:       paneProblems,
+		main:        paneEditor,
+		lang:        cfg.Language,
+		code:        editor.New(),
+		tests:       editor.New(),
+		chats:       map[string]*chatState{},
+		matches:     map[int][]int{},
+		images:      map[string]*imageState{},
+		imgWidths:   map[string]int{},
+		subDetails:  map[string]*leetcode.SubmissionDetail{},
+		listDetails: map[string]*leetcode.ListDetail{},
 	}
 	m.tests.RelNumbers = false
 	m.setAutoPairs(cfg.AutoPairs)
@@ -254,8 +264,8 @@ func New(cfg *config.Config, paths config.Paths) *Model {
 	m.input = newInput("› ", "ask the tutor… (enter to send, esc to leave)")
 	m.cmdline = newInput(":", "")
 
-	m.problems, _ = st.LoadProblems()
-	m.refilter()
+	probs, _ := st.LoadProblems()
+	m.setProblems(probs)
 	return m
 }
 
@@ -359,7 +369,8 @@ func (m *Model) refilter() {
 		q = strings.TrimSpace(m.search.Value())
 	}
 	var base []int
-	for i, p := range m.problems {
+	for _, i := range m.listOrder() {
+		p := m.problems[i]
 		if m.diffFilter > 0 && !strings.EqualFold(p.Difficulty, diffNames[m.diffFilter]) {
 			continue
 		}

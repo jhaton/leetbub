@@ -2,9 +2,11 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jhaton/leetbub/internal/leetcode"
@@ -110,18 +112,31 @@ func resultLines(rv *resultView, params []string, w int) []string {
 				mark = sGreen.Render("✓")
 			}
 			add("", mark+sBold.Render(fmt.Sprintf(" Case %d", i+1)))
-			for j, v := range c {
-				name := fmt.Sprintf("arg%d", j+1)
-				if j < len(params) {
-					name = params[j]
+			var tbl []string
+			if len(c) == 1 {
+				tbl = sqlTables(c[0], w-4, cGutter)
+			}
+			if tbl != nil {
+				add(sDim.Render("    Input"))
+				add(prefixLines(tbl, "    ")...)
+			} else {
+				for j, v := range c {
+					name := fmt.Sprintf("arg%d", j+1)
+					if j < len(params) {
+						name = params[j]
+					}
+					add(indentBlock(sDim.Render(name+" = ")+v, "    ", w)...)
 				}
-				add(indentBlock(sDim.Render(name+" = ")+v, "    ", w)...)
 			}
 			if i < len(r.CodeAnswer) {
-				add(indentBlock(sDim.Render("Output   ")+colorize(r.CodeAnswer[i], ok), "    ", w)...)
+				border, style := cRed, sRed
+				if ok {
+					border, style = cGreen, sGreen
+				}
+				add(valueLines("Output   ", r.CodeAnswer[i], w, "    ", border, style)...)
 			}
 			if i < len(r.ExpectedAnswer) {
-				add(indentBlock(sDim.Render("Expected ")+r.ExpectedAnswer[i], "    ", w)...)
+				add(valueLines("Expected ", r.ExpectedAnswer[i], w, "    ", cGutter, sFg)...)
 			}
 			if i < len(r.StdOutputList) && strings.TrimSpace(r.StdOutputList[i]) != "" {
 				add(sDim.Render("    Stdout"))
@@ -134,14 +149,14 @@ func resultLines(rv *resultView, params []string, w int) []string {
 	// Submissions: show the failing case.
 	if r.LastTestcase != "" && !r.Accepted() {
 		add("", sBold.Render("  Last testcase"))
-		add(indentBlock(r.LastTestcase, "    ", w)...)
+		add(blockLines(r.LastTestcase, w, "    ", cGutter, sFg)...)
 		if out := r.CodeOutput.Joined(); out != "" {
 			add(sDim.Render("  Output"))
-			add(indentBlock(sRed.Render(out), "    ", w)...)
+			add(blockLines(out, w, "    ", cRed, sRed)...)
 		}
 		if r.ExpectedOutput != "" {
 			add(sDim.Render("  Expected"))
-			add(indentBlock(r.ExpectedOutput, "    ", w)...)
+			add(blockLines(r.ExpectedOutput, w, "    ", cGutter, sFg)...)
 		}
 		if so := r.StdOutput.Joined(); strings.TrimSpace(so) != "" {
 			add(sDim.Render("  Stdout"))
@@ -151,11 +166,21 @@ func resultLines(rv *resultView, params []string, w int) []string {
 	return out
 }
 
-func colorize(s string, ok bool) string {
-	if ok {
-		return sGreen.Render(s)
+// valueLines renders "label value", or the label above a table when the
+// value is LeetCode database JSON.
+func valueLines(label, v string, w int, prefix string, border color.Color, style lipgloss.Style) []string {
+	if tbl := sqlTables(v, w-len(prefix), border); tbl != nil {
+		return append([]string{prefix + sDim.Render(strings.TrimSpace(label))}, prefixLines(tbl, prefix)...)
 	}
-	return sRed.Render(s)
+	return indentBlock(sDim.Render(label)+style.Render(v), prefix, w)
+}
+
+// blockLines renders a value on its own lines (table when possible).
+func blockLines(v string, w int, prefix string, border color.Color, style lipgloss.Style) []string {
+	if tbl := sqlTables(v, w-len(prefix), border); tbl != nil {
+		return prefixLines(tbl, prefix)
+	}
+	return indentBlock(style.Render(v), prefix, w)
 }
 
 func firstNonEmpty(ss ...string) string {

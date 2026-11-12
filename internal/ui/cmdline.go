@@ -36,8 +36,17 @@ func init() {
 		{"q", "", "quit", func(m *Model, _ string) tea.Cmd { return m.quit() }},
 		{"wq", "", "save and quit", func(m *Model, _ string) tea.Cmd { return m.quit() }},
 		{"random", "[easy|medium|hard]", "open a random problem", func(m *Model, a string) tea.Cmd { return m.randomProblem(a) }},
-		{"filter", "[easy|medium|hard|todo|solved|attempted|all]", "filter the problem list", (*Model).cmdFilter},
+		{"filter", "[easy|medium|hard|todo|solved|attempted|sql|all]", "filter the problem list", (*Model).cmdFilter},
 		{"tag", "", "filter by tag", func(m *Model, _ string) tea.Cmd { return m.pickTag() }},
+		{"list", "[name|clear]", "show a problem list or study plan", func(m *Model, a string) tea.Cmd {
+			switch a {
+			case "clear", "all", "none":
+				m.list = nil
+				m.refilter()
+				return nil
+			}
+			return m.openListPicker(a)
+		}},
 		{"ask", "<message>", "ask the AI tutor", func(m *Model, a string) tea.Cmd {
 			if a == "" {
 				return m.startChat()
@@ -91,7 +100,7 @@ func (m *Model) startCommand() tea.Cmd {
 	for _, l := range langs {
 		sugg = append(sugg, "lang "+l)
 	}
-	for _, f := range []string{"easy", "medium", "hard", "todo", "solved", "attempted", "all"} {
+	for _, f := range []string{"easy", "medium", "hard", "todo", "solved", "attempted", "sql", "all"} {
 		sugg = append(sugg, "filter "+f)
 	}
 	for _, b := range []string{"auto", "brave-origin", "brave", "chrome"} {
@@ -170,6 +179,8 @@ func (m *Model) cmdFilter(arg string) tea.Cmd {
 		m.statFilter = 2
 	case "attempted":
 		m.statFilter = 3
+	case "sql", "database":
+		m.tagFilter = "Database"
 	default:
 		return m.notify("error", "unknown filter "+arg)
 	}

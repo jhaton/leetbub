@@ -54,6 +54,8 @@ func buildLeaderTree() *keyNode {
 			act("d", "Cycle difficulty filter", func(m *Model) tea.Cmd { m.cycleDifficulty(); return nil }),
 			act("s", "Cycle status filter", func(m *Model) tea.Cmd { m.cycleStatus(); return nil }),
 			act("t", "Filter by tag", (*Model).pickTag),
+			act("l", "Problem lists & study plans", func(m *Model) tea.Cmd { return m.openListPicker("") }),
+			act("S", "SQL (Database) problems", func(m *Model) tea.Cmd { return m.cmdFilter("sql") }),
 			act("c", "Clear filters", func(m *Model) tea.Cmd { m.clearFilters(); return nil }),
 		),
 		group("c", "code",
