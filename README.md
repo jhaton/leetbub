@@ -1,0 +1,73 @@
+# leetbub
+
+A terminal UI for LeetCode built with Bubble Tea. Layout follows lazygit (numbered panes, focus borders, zoom), keys follow LazyVim (`<space>` leader with a which-key popup, `:` commands, vim-style editor).
+
+```
+╭─[1] Problems──╮╭─[3] Description──────╮╭─[5] Editor python3 1.two-sum.py──╮
+│ ✓    1 Two Sum││ 1. Two Sum           ││ 1   class Solution:              │
+│      2 Add Two││ Easy · Array, Hash … ││   1     def twoSum(self, …):     │
+╰───────────────╯╰──────────────────────╯╰──────────────────────────────────╯
+╭─[2] History───╮╭─[4] Tutor────────────╮╭─[6] Testcases │ Result──────────╮
+│ ⇡ Accepted    ││ › you                ││ ✓ Accepted  Run · python3        │
+╰───────────────╯╰──────────────────────╯╰──────────────────────────────────╯
+ NORMAL  Editor  1. Two Sum                                 python3 │ ● you
+```
+
+## Install
+
+```sh
+go install github.com/jhaton/leetbub@latest
+```
+
+Requires Go 1.27+ (per `go.mod`). Cookie import needs the `sqlite3` CLI (preinstalled on macOS).
+
+## Sign in
+
+You can browse problems without signing in. Running and submitting code needs your LeetCode session cookies:
+
+- **Automatic:** on first start leetbub reads `LEETCODE_SESSION` and `csrftoken` from Brave Origin, Brave, or Chrome. macOS asks for keychain access to "Brave Safe Storage" / "Chrome Safe Storage". Click *Always Allow* so it doesn't ask every time. Imported cookies go to `~/.local/share/leetbub/auth.json` (mode 0600). When they expire, leetbub imports them again.
+- **Manual:** `<space>Li` opens a browser picker, and `<space>Lp` lets you paste the cookies.
+- **Env/config:** set `LEETCODE_SESSION` and `LEETCODE_CSRFTOKEN`, or the `[leetcode]` keys in the config file.
+
+## AI tutor
+
+The tutor uses OpenRouter. Set `OPENROUTER_API_KEY`, and optionally `LEETBUB_MODEL` (default `anthropic/claude-sonnet-4.5`), or use the `[ai]` section of the config file. It can read the problem, your code (with line numbers), your testcases, your recent run/submit results, and the official hints. By default it gives hints and guidance. It only writes a full solution when you ask for one (`<space>aS`). To put its last code block into the editor, press `p` in the Tutor pane or `<space>ap` anywhere. `u` undoes the change.
+
+## Config
+
+`~/.config/leetbub/config.toml` is created on first run:
+
+```toml
+language = "python3"                              # default language; :lang <slug> per problem
+solutions_dir = "~/.local/share/leetbub/solutions" # <id>.<slug>.<ext>
+editor = ""                                       # <space>e; falls back to $VISUAL, $EDITOR, nvim
+
+[leetcode]
+browser = "auto"   # auto | brave-origin | brave | chrome | none
+
+[ai]
+model = "anthropic/claude-sonnet-4.5"
+```
+
+Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/.cache/leetbub` (problem list, descriptions). XDG variables are honored.
+
+## Keys
+
+`<space>` opens the which-key menu. `?` lists every binding.
+
+| Key | Action |
+| --- | --- |
+| `1`–`6`, `tab`, `ctrl+h/j/k/l` | focus panes (in editor panes, digits are vim counts) |
+| `+` / `<space>wm` | zoom pane |
+| `<space><space>` | fuzzy-find a problem |
+| `/` | filter the list by number or fuzzy name; `/42⏎` opens #42 |
+| `d` / `s` / `t` (Problems) | difficulty / status / tag filters |
+| `<space>r` / `<space>s` | run against the testcases / submit (asks first) |
+| `<space>cl` / `:lang cpp` | change language |
+| `<space>e` | open the solution in `$EDITOR`; reloads when you exit |
+| `i`, `esc`, `hjkl w b e`, `dd yy p`, `u ctrl+r` | vim editing in the Editor and Testcases panes |
+| `[` `]` (pane 6) | switch between Testcases and Result |
+| `enter` / `c` (History) | show that result / load that code |
+| `H` (Description) | reveal the next official hint |
+| `i` (Tutor) | ask; `<space>ah` hint, `<space>ae` explain the result, `<space>ar` review |
+| `:` | commands: `open`, `lang`, `run`, `submit`, `random`, `filter`, `ask`, `model`, `import`, `login`, `w`, `q`, … |

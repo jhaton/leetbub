@@ -1,0 +1,165 @@
+// Package config loads leetbub settings from ~/.config/leetbub/config.toml
+// with environment variable overrides.
+package config
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/BurntSushi/toml"
+)
+
+const (
+	DefaultLanguage = "python3"
+	DefaultModel    = "anthropic/claude-sonnet-4.5"
+	DefaultBaseURL  = "https://openrouter.ai/api/v1"
+)
+
+type Config struct {
+	Language     string         `toml:"language"`
+	SolutionsDir string         `toml:"solutions_dir"`
+	Editor       string         `toml:"editor"`
+	LeetCode     LeetCodeConfig `toml:"leetcode"`
+	AI           AIConfig       `toml:"ai"`
+}
+
+type LeetCodeConfig struct {
+	Session   string `toml:"session"`
+	CSRFToken string `toml:"csrftoken"`
+	// Browser to import cookies from: "auto", "brave-origin", "brave", "chrome", or "none".
+	Browser string `toml:"browser"`
+}
+
+type AIConfig struct {
+	APIKey  string `toml:"api_key"`
+	Model   string `toml:"model"`
+	BaseURL string `toml:"base_url"`
+}
+
+// Paths groups the XDG-style directories leetbub uses.
+type Paths struct {
+	ConfigFile string
+	DataDir    string
+	CacheDir   string
+}
+
+func xdg(env, fallback string) string {
+	if v := os.Getenv(env); v != "" {
+		return filepath.Join(v, "leetbub")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, fallback, "leetbub")
+}
+
+func DefaultPaths() Paths {
+	return Paths{
+		ConfigFile: filepath.Join(xdg("XDG_CONFIG_HOME", ".config"), "config.toml"),
+		DataDir:    xdg("XDG_DATA_HOME", filepath.Join(".local", "share")),
+		CacheDir:   xdg("XDG_CACHE_HOME", ".cache"),
+	}
+}
+
+const template = `# leetbub configuration
+
+# Default LeetCode language slug for new problems (python3, cpp, golang, rust, java, ...).
+# Override per session with :lang <slug> or <space>cl.
+language = "python3"
+
+# Where solution files are written: <id>.<slug>.<ext>
+solutions_dir = "~/.local/share/leetbub/solutions"
+
+# Command used by <space>e. Falls back to $VISUAL, $EDITOR, nvim, vim, vi.
+editor = ""
+
+[leetcode]
+# Cookies are auto-imported from your browser when these are empty.
+# Env: LEETCODE_SESSION, LEETCODE_CSRFTOKEN
+session = ""
+csrftoken = ""
+# auto | brave-origin | brave | chrome | none
+browser = "auto"
+
+[ai]
+# OpenRouter. Env: OPENROUTER_API_KEY, LEETBUB_MODEL (or OPENROUTER_MODEL)
+api_key = ""
+model = "anthropic/claude-sonnet-4.5"
+base_url = "https://openrouter.ai/api/v1"
+`
+
+// Load reads the config file (creating a commented template when missing)
+// and applies environment overrides and defaults.
+func Load(p Paths) (*Config, error) {
+	cfg := &Config{}
+	data, err := os.ReadFile(p.ConfigFile)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		if mkErr := os.MkdirAll(filepath.Dir(p.ConfigFile), 0o755); mkErr == nil {
+			_ = os.WriteFile(p.ConfigFile, []byte(template), 0o644)
+		}
+	case err != nil:
+		return nil, err
+	default:
+		if _, err := toml.Decode(string(data), cfg); err != nil {
+			return nil, err
+		}
+	}
+
+	envStr(&cfg.Language, "LEETBUB_LANGUAGE")
+	envStr(&cfg.LeetCode.Session, "LEETCODE_SESSION")
+	envStr(&cfg.LeetCode.CSRFToken, "LEETCODE_CSRFTOKEN")
+	envStr(&cfg.AI.APIKey, "OPENROUTER_API_KEY")
+	envStr(&cfg.AI.Model, "OPENROUTER_MODEL")
+	envStr(&cfg.AI.Model, "LEETBUB_MODEL")
+	envStr(&cfg.AI.BaseURL, "OPENROUTER_BASE_URL")
+
+	if cfg.Language == "" {
+		cfg.Language = DefaultLanguage
+	}
+	if cfg.SolutionsDir == "" {
+		cfg.SolutionsDir = filepath.Join(p.DataDir, "solutions")
+	}
+	cfg.SolutionsDir = ExpandHome(cfg.SolutionsDir)
+	if cfg.LeetCode.Browser == "" {
+		cfg.LeetCode.Browser = "auto"
+	}
+	if cfg.AI.Model == "" {
+		cfg.AI.Model = DefaultModel
+	}
+	if cfg.AI.BaseURL == "" {
+		cfg.AI.BaseURL = DefaultBaseURL
+	}
+	return cfg, nil
+}
+
+func envStr(dst *string, key string) {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		*dst = v
+	}
+}
+
+func ExpandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		home, _ := os.UserHomeDir()
+		return filepath.Join(home, strings.TrimPrefix(p, "~"))
+	}
+	return p
+}
+
+// EditorCommand returns the external editor command line split into argv.
+func (c *Config) EditorCommand() []string {
+	for _, cand := range []string{c.Editor, os.Getenv("VISUAL"), os.Getenv("EDITOR")} {
+		if f := strings.Fields(cand); len(f) > 0 {
+			return f
+		}
+	}
+	for _, bin := range []string{"nvim", "vim", "vi"} {
+		if _, err := exec.LookPath(bin); err == nil {
+			return []string{bin}
+		}
+	}
+	return []string{"vi"}
+}
