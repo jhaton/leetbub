@@ -35,27 +35,15 @@ func (m *Model) layout() (r [paneCount]rect, vis [paneCount]bool) {
 		c2 := rest * 42 / 100
 		c3 := rest - c2
 
-		histPct := 35
-		if m.focus == paneHistory {
-			histPct = 55
-		}
-		hh := split(bh, histPct, 5)
+		hh := split(bh, 35, 5)
 		r[paneProblems] = rect{0, 0, c1, bh - hh}
 		r[paneHistory] = rect{0, bh - hh, c1, hh}
 
-		chatPct := 42
-		if m.focus == paneChat {
-			chatPct = 62
-		}
-		ch := split(bh, chatPct, 6)
+		ch := split(bh, 42, 6)
 		r[paneDesc] = rect{c1, 0, c2, bh - ch}
 		r[paneChat] = rect{c1, bh - ch, c2, ch}
 
-		resPct := 36
-		if m.focus == paneResult {
-			resPct = 55
-		}
-		rh := split(bh, resPct, 6)
+		rh := split(bh, 36, 6)
 		r[paneEditor] = rect{c1 + c2, 0, c3, bh - rh}
 		r[paneResult] = rect{c1 + c2, bh - rh, c3, rh}
 		for i := range vis {
@@ -68,11 +56,7 @@ func (m *Model) layout() (r [paneCount]rect, vis [paneCount]bool) {
 	hh := split(bh, 35, 5)
 	r[paneProblems] = rect{0, 0, c1, bh - hh}
 	r[paneHistory] = rect{0, bh - hh, c1, hh}
-	resPct := 36
-	if m.focus == paneResult {
-		resPct = 55
-	}
-	rh := split(bh, resPct, 6)
+	rh := split(bh, 36, 6)
 	for _, p := range []pane{paneDesc, paneChat, paneEditor} {
 		r[p] = rect{c1, 0, rest, bh - rh}
 	}
