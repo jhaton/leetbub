@@ -253,9 +253,7 @@ func (m *Model) keyPane(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		case "G", "end":
 			m.histCursor = max(0, n-1)
 		case "enter", "l":
-			return m.showHistory(), true
-		case "c":
-			return m.loadHistoryCode(), true
+			return m.openHistory(), true
 		case "R":
 			return m.fetchSubmissions(), true
 		default:

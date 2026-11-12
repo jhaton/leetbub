@@ -296,8 +296,11 @@ func (m *Model) onQuestion(msg questionMsg) tea.Cmd {
 	m.histCursor, m.histOffset = 0, 0
 	m.rebuildHistory()
 	m.shown = nil
-	if len(m.localHist) > 0 {
-		m.shown = fromEntry(m.localHist[0])
+	for _, e := range m.localHist {
+		if e.Kind != "draft" {
+			m.shown = fromEntry(e)
+			break
+		}
 	}
 	m.resultScroll = 0
 
@@ -683,26 +686,33 @@ func (m *Model) selectedHist() *histItem {
 	return &m.hist[m.histCursor]
 }
 
-func (m *Model) showHistory() tea.Cmd {
+// openHistory shows the selected entry's result and loads its code into the
+// editor (undoable). Focus stays in History so entries can be flipped through.
+func (m *Model) openHistory() tea.Cmd {
 	it := m.selectedHist()
 	if it == nil {
 		return nil
 	}
 	if it.local != nil {
-		m.shown = fromEntry(*it.local)
-		m.resultTab, m.resultScroll = tabResult, 0
-		return nil
+		e := *it.local
+		m.histReq = ""
+		if e.Kind != "draft" {
+			m.shown = fromEntry(e)
+			m.resultTab, m.resultScroll = tabResult, 0
+		}
+		return m.loadCodeFrom(e.Lang, e.Code)
 	}
-	return m.fetchSubmission(it.remote.ID, false)
-}
-
-func (m *Model) fetchSubmission(id string, load bool) tea.Cmd {
-	lc := m.lc
+	id := it.remote.ID
+	m.histReq = id
+	if d, ok := m.subDetails[id]; ok {
+		return m.applySubmission(d)
+	}
+	lc, slug := m.lc, m.q.Slug
 	return tea.Batch(m.notify("info", "fetching submission "+id+"…"), func() tea.Msg {
 		ctx, cancel := timeout(20 * time.Second)
 		defer cancel()
 		d, err := lc.SubmissionDetail(ctx, id)
-		return submissionCodeMsg{id: id, detail: d, err: err, load: load}
+		return submissionCodeMsg{id: id, slug: slug, detail: d, err: err}
 	})
 }
 
@@ -710,34 +720,65 @@ func (m *Model) onSubmissionDetail(msg submissionCodeMsg) tea.Cmd {
 	if msg.err != nil {
 		return m.notifyErr("submission", msg.err)
 	}
-	d := msg.detail
-	if msg.load {
-		return m.loadCodeFrom(d.Lang.Name, d.Code)
-	}
-	m.shown = &resultView{Kind: "remote", When: time.Unix(d.Timestamp, 0), Lang: d.Lang.Name, Res: d.AsCheckResult()}
-	m.resultTab, m.resultScroll = tabResult, 0
-	return nil
-}
-
-func (m *Model) loadHistoryCode() tea.Cmd {
-	it := m.selectedHist()
-	if it == nil {
+	m.subDetails[msg.id] = msg.detail
+	// Ignore responses for an entry the user has since moved away from.
+	if m.q == nil || m.q.Slug != msg.slug || m.histReq != msg.id {
 		return nil
 	}
-	if it.local != nil {
-		return m.loadCodeFrom(it.local.Lang, it.local.Code)
-	}
-	return m.fetchSubmission(it.remote.ID, true)
+	return m.applySubmission(msg.detail)
+}
+
+func (m *Model) applySubmission(d *leetcode.SubmissionDetail) tea.Cmd {
+	m.shown = &resultView{Kind: "remote", When: time.Unix(d.Timestamp, 0), Lang: d.Lang.Name, Res: d.AsCheckResult()}
+	m.resultTab, m.resultScroll = tabResult, 0
+	return m.loadCodeFrom(d.Lang.Name, d.Code)
 }
 
 func (m *Model) loadCodeFrom(lang, code string) tea.Cmd {
+	if lang == m.lang && code == m.code.Text() {
+		return nil
+	}
+	m.snapshotDraft()
 	var cmd tea.Cmd
 	if lang != "" && lang != m.lang {
 		cmd = m.setLanguage(lang)
 	}
+	if code == m.code.Text() {
+		return cmd
+	}
 	m.code.ReplaceText(code)
-	m.setFocus(paneEditor)
-	return tea.Batch(cmd, m.notify("ok", "loaded code into editor (u to undo)"))
+	return tea.Batch(cmd, m.notify("ok", "loaded that code into the editor (u in editor to undo)"))
+}
+
+// snapshotDraft records the editor's code as a "draft" history entry before
+// it is replaced, unless it is already recoverable (template, a history
+// entry, or a fetched submission). Undo alone doesn't survive language
+// switches or restarts.
+func (m *Model) snapshotDraft() {
+	cur := m.code.Text()
+	if m.q == nil || strings.TrimSpace(cur) == "" {
+		return
+	}
+	if sn, ok := m.q.Snippet(m.lang); ok && sn.Code == cur {
+		return
+	}
+	for _, e := range m.localHist {
+		if e.Code == cur {
+			return
+		}
+	}
+	for _, d := range m.subDetails {
+		if d.Code == cur {
+			return
+		}
+	}
+	hist, err := m.st.PrependHistory(m.q.Slug, store.Entry{Kind: "draft", Time: time.Now(), Lang: m.lang, Code: cur})
+	if err != nil {
+		return
+	}
+	m.localHist = hist
+	m.rebuildHistory()
+	m.histCursor++ // the draft lands on top; keep the cursor on the same entry
 }
 
 // ---- auth ----
@@ -856,6 +897,9 @@ func (m *Model) aiContext() ai.Context {
 	for _, it := range m.hist {
 		if len(ctx.Results) >= 8 {
 			break
+		}
+		if it.local != nil && it.local.Kind == "draft" {
+			continue
 		}
 		if it.local != nil {
 			ctx.Results = append(ctx.Results, resultPlain(fromEntry(*it.local), params))

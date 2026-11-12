@@ -75,7 +75,7 @@ Problem diagrams render inline in the Description pane in terminals that support
 | `<space>e` | open the solution in `$EDITOR`; reloads when you exit |
 | `i`, `esc`, `hjkl w b e`, `dd yy p`, `u ctrl+r` | vim editing in the Editor and Testcases panes |
 | `[` `]` (pane 6) | switch between Testcases and Result |
-| `enter` / `c` (History) | show that result / load that code |
+| `enter` (History) | load that entry's code into the editor and show its result; code that would be lost is first saved as a `✎ Draft` entry |
 | `H` / `I` (Description) | reveal the next official hint / open image in viewer |
 | `i` (Tutor) | ask; `<space>ah` hint, `<space>ae` explain the result, `<space>ar` review |
 | `:` | commands: `open`, `lang`, `run`, `submit`, `random`, `filter`, `ask`, `model`, `import`, `login`, `w`, `q`, … |

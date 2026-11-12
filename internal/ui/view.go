@@ -282,8 +282,11 @@ func histStatus(it histItem) (icon, status, lang, runtime string, ok bool) {
 	if it.local != nil {
 		e := it.local
 		icon = sBlue.Render("▶")
-		if e.Kind == "submit" {
+		switch e.Kind {
+		case "submit":
 			icon = sMagenta.Render("⇡")
+		case "draft":
+			return sYellow.Render("✎"), "Draft", e.Lang, "", false
 		}
 		lang = e.Lang
 		switch {
@@ -320,6 +323,9 @@ func (m *Model) viewHistory(w, h int, focused bool) string {
 		it := m.hist[i]
 		icon, status, lang, rt, ok := histStatus(it)
 		st := sRed
+		if it.local != nil && it.local.Kind == "draft" {
+			st = sYellow
+		}
 		if ok {
 			st = sGreen
 		}
@@ -656,7 +662,7 @@ func (m *Model) hints() string {
 	case paneProblems:
 		return k("enter", "open") + sep + k("/", "filter") + sep + k("d", "difficulty") + sep + k("s", "status") + sep + k("<space>", "menu")
 	case paneHistory:
-		return k("enter", "show") + sep + k("c", "load code") + sep + k("<space>", "menu")
+		return k("enter", "load code + result") + sep + k("R", "refresh") + sep + k("<space>", "menu")
 	case paneDesc:
 		return k("j/k", "scroll") + sep + k("H", "hint") + sep + k("o", "browser") + sep + k("<space>", "menu")
 	case paneChat:

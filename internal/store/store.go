@@ -91,7 +91,7 @@ func (s *Store) SaveTestcases(slug, text string) error {
 
 // Entry is one local run or submission result.
 type Entry struct {
-	Kind   string                `json:"kind"` // "run" or "submit"
+	Kind   string                `json:"kind"` // "run", "submit", or "draft" (code saved before a history load replaced it)
 	Time   time.Time             `json:"time"`
 	Lang   string                `json:"lang"`
 	Code   string                `json:"code"`

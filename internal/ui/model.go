@@ -130,6 +130,8 @@ type Model struct {
 	hist       []histItem
 	histCursor int
 	histOffset int
+	histReq    string // remote submission id the user last opened
+	subDetails map[string]*leetcode.SubmissionDetail
 
 	running string // "run", "submit" or ""
 
@@ -197,10 +199,9 @@ type (
 		err  error
 	}
 	submissionCodeMsg struct {
-		id     string
-		detail *leetcode.SubmissionDetail
-		err    error
-		load   bool // load code into editor rather than just showing the result
+		id, slug string
+		detail   *leetcode.SubmissionDetail
+		err      error
 	}
 	aiMsg struct {
 		slug string
@@ -222,20 +223,21 @@ type (
 func New(cfg *config.Config, paths config.Paths) *Model {
 	st := store.New(cfg.SolutionsDir, paths.DataDir, paths.CacheDir)
 	m := &Model{
-		cfg:       cfg,
-		paths:     paths,
-		st:        st,
-		agent:     ai.NewClient(cfg.AI.APIKey, cfg.AI.Model, cfg.AI.BaseURL),
-		state:     st.LoadState(),
-		focus:     paneProblems,
-		main:      paneEditor,
-		lang:      cfg.Language,
-		code:      editor.New(),
-		tests:     editor.New(),
-		chats:     map[string]*chatState{},
-		matches:   map[int][]int{},
-		images:    map[string]*imageState{},
-		imgWidths: map[string]int{},
+		cfg:        cfg,
+		paths:      paths,
+		st:         st,
+		agent:      ai.NewClient(cfg.AI.APIKey, cfg.AI.Model, cfg.AI.BaseURL),
+		state:      st.LoadState(),
+		focus:      paneProblems,
+		main:       paneEditor,
+		lang:       cfg.Language,
+		code:       editor.New(),
+		tests:      editor.New(),
+		chats:      map[string]*chatState{},
+		matches:    map[int][]int{},
+		images:     map[string]*imageState{},
+		imgWidths:  map[string]int{},
+		subDetails: map[string]*leetcode.SubmissionDetail{},
 	}
 	m.tests.RelNumbers = false
 	m.setAutoPairs(cfg.AutoPairs)
