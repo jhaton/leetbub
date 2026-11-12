@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"runtime"
 	"sort"
@@ -9,10 +10,45 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/jhaton/leetbub/internal/leetcode"
 )
+
+// copyToClipboard copies text with the OS clipboard tool, falling back to
+// OSC 52 (the terminal sets the clipboard) over SSH or without a tool.
+func copyToClipboard(text string) tea.Cmd {
+	return func() tea.Msg {
+		if os.Getenv("SSH_TTY") == "" {
+			for _, argv := range clipboardCommands() {
+				if _, err := exec.LookPath(argv[0]); err != nil {
+					continue
+				}
+				c := exec.Command(argv[0], argv[1:]...)
+				c.Stdin = strings.NewReader(text)
+				if c.Run() == nil {
+					return nil
+				}
+			}
+		}
+		return tea.SetClipboard(text)()
+	}
+}
+
+func clipboardCommands() [][]string {
+	switch runtime.GOOS {
+	case "darwin":
+		return [][]string{{"pbcopy"}}
+	case "linux":
+		var cmds [][]string
+		if os.Getenv("WAYLAND_DISPLAY") != "" {
+			cmds = append(cmds, []string{"wl-copy"})
+		}
+		return append(cmds, []string{"xclip", "-selection", "clipboard"}, []string{"xsel", "--clipboard", "--input"})
+	}
+	return nil
+}
 
 func isDigits(s string) bool {
 	if s == "" {

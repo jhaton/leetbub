@@ -6,13 +6,20 @@ import (
 	"github.com/jhaton/leetbub/internal/editor"
 )
 
-// Update handles a message, then transmits any images the next frame needs.
+// Update handles a message, then transmits any images the next frame needs
+// and copies editor yanks to the system clipboard.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.onTerminalEvent(msg) {
 		return m, m.syncImages()
 	}
 	_, cmd := m.handle(msg)
-	return m, tea.Batch(cmd, m.syncImages())
+	cmds := []tea.Cmd{cmd, m.syncImages()}
+	for _, ed := range []*editor.Editor{m.code, m.tests} {
+		if text, ok := ed.TakeClipboard(); ok {
+			cmds = append(cmds, copyToClipboard(text))
+		}
+	}
+	return m, tea.Batch(cmds...)
 }
 
 func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -144,11 +151,11 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		return m.saveAll(true)
 	}
 
-	// Editors in insert mode (or mid-operator, e.g. "r<char>") get every key.
-	if ed := m.currentEditor(); ed != nil && m.q != nil && (ed.Mode() == editor.Insert || ed.Pending() != "") {
-		wasInsert := ed.Mode() == editor.Insert
+	// Editors in insert/visual mode (or mid-operator, e.g. "r<char>") get every key.
+	if ed := m.currentEditor(); ed != nil && m.q != nil && ed.Captures() {
+		was := ed.Mode()
 		ed.HandleKey(k)
-		if wasInsert && ed.Mode() == editor.Normal {
+		if was != editor.Normal && ed.Mode() == editor.Normal {
 			return m.saveAll(false)
 		}
 		return nil

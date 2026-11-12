@@ -399,7 +399,7 @@ func (m *Model) confirmReset() tea.Cmd {
 }
 
 func (m *Model) yankCode() tea.Cmd {
-	return tea.Batch(tea.SetClipboard(m.code.Text()), m.notify("ok", "code copied to clipboard"))
+	return tea.Batch(copyToClipboard(m.code.Text()), m.notify("ok", "code copied to clipboard"))
 }
 
 func (m *Model) openBrowser() tea.Cmd {

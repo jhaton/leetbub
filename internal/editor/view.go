@@ -19,6 +19,7 @@ type cellStyle struct {
 
 var (
 	colCursorLine = rgb{0x29, 0x2e, 0x42}
+	colVisual     = rgb{0x28, 0x34, 0x57} // tokyonight bg_visual
 	colLineNr     = rgb{0x3b, 0x42, 0x61}
 	colLineNrCur  = rgb{0xff, 0x9e, 0x64}
 	colCursorN    = rgb{0xc0, 0xca, 0xf5}
@@ -69,6 +70,7 @@ type cell struct {
 	r      rune
 	st     cellStyle
 	cursor bool
+	sel    bool
 }
 
 func displayCol(l []rune, col int) int {
@@ -157,6 +159,18 @@ func abs(x int) int {
 
 func (e *Editor) renderLine(row, tw int, isCur, focused bool) string {
 	l := e.lines[row]
+	visual := e.mode == Visual || e.mode == VisualLine
+	sr, sc, er, ec := 0, 0, -1, 0
+	if visual {
+		sr, sc, er, ec = e.selection()
+	}
+	inRows := row >= sr && row <= er
+	selected := func(i int) bool {
+		if !inRows {
+			return false
+		}
+		return e.mode == VisualLine || ((row > sr || i >= sc) && (row < er || i < ec))
+	}
 	cells := make([]cell, 0, len(l)+1)
 	for i, r := range l {
 		st := cellStyle{}
@@ -164,20 +178,23 @@ func (e *Editor) renderLine(row, tw int, isCur, focused bool) string {
 			st = e.hl[row][i]
 		}
 		isCursor := focused && row == e.row && i == e.col
+		sel := selected(i)
 		if r == '\t' {
 			n := tabWidth - len(cells)%tabWidth
 			for k := range n {
-				cells = append(cells, cell{r: ' ', st: st, cursor: isCursor && k == 0})
+				cells = append(cells, cell{r: ' ', st: st, cursor: isCursor && k == 0, sel: sel})
 			}
 			continue
 		}
 		if r < 0x20 || r == 0x7f {
 			r = '?'
 		}
-		cells = append(cells, cell{r: r, st: st, cursor: isCursor})
+		cells = append(cells, cell{r: r, st: st, cursor: isCursor, sel: sel})
 	}
 	if focused && row == e.row && e.col >= len(l) {
 		cells = append(cells, cell{r: ' ', cursor: true})
+	} else if inRows && (e.mode == VisualLine || row < er) {
+		cells = append(cells, cell{r: ' ', sel: true}) // the selected line break
 	}
 	start := min(e.left, len(cells))
 	end := min(len(cells), e.left+tw)
@@ -204,7 +221,12 @@ func (e *Editor) renderLine(row, tw int, isCur, focused bool) string {
 			if c.st.hasFg {
 				fg = c.st.fg
 			}
-			code = sgr(&fg, bg, c.st.bold, c.st.italic)
+			cellBg := bg
+			if c.sel {
+				v := colVisual
+				cellBg = &v
+			}
+			code = sgr(&fg, cellBg, c.st.bold, c.st.italic)
 		}
 		if code != prev {
 			b.WriteString("\x1b[0m")

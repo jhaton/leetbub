@@ -619,6 +619,10 @@ func (m *Model) statusBar() string {
 		label, color = "LEADER", cMagenta
 	case m.currentEditor() != nil && m.currentEditor().Mode() == editor.Insert:
 		label, color = "INSERT", cGreen
+	case m.currentEditor() != nil && m.currentEditor().Mode() == editor.Visual:
+		label, color = "VISUAL", cMagenta
+	case m.currentEditor() != nil && m.currentEditor().Mode() == editor.VisualLine:
+		label, color = "V-LINE", cMagenta
 	}
 	pill := lipgloss.NewStyle().Background(color).Foreground(cBgDark).Bold(true).Padding(0, 1).Render(label)
 	seg := lipgloss.NewStyle().Background(cBgHi).Foreground(cFg).Padding(0, 1)
@@ -657,6 +661,8 @@ func (m *Model) hints() string {
 		return k("enter", "send") + sep + k("esc", "normal")
 	case m.currentEditor() != nil && m.currentEditor().Mode() == editor.Insert:
 		return k("esc", "normal") + sep + k("ctrl+s", "save")
+	case m.currentEditor() != nil && m.currentEditor().Mode() != editor.Normal:
+		return k("y", "copy") + sep + k("d", "delete") + sep + k("c", "change") + sep + k(">/<", "indent") + sep + k("esc", "cancel")
 	}
 	switch m.focus {
 	case paneProblems:

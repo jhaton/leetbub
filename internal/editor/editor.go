@@ -18,6 +18,8 @@ type Mode int
 const (
 	Normal Mode = iota
 	Insert
+	Visual     // charwise, "v"
+	VisualLine // linewise, "V"
 )
 
 const tabWidth = 4
@@ -47,6 +49,12 @@ type Editor struct {
 	lexer    chroma.Lexer
 	style    *chroma.Style
 	inInsert bool // an undo snapshot was taken for the current insert session
+	// visual-mode anchor (the other end of the selection is the cursor)
+	arow, acol int
+	// clip holds the latest yanked/deleted text until the UI copies it to the
+	// system clipboard (LazyVim's clipboard=unnamedplus).
+	clip      string
+	clipDirty bool
 
 	Indent      string
 	RelNumbers  bool
@@ -128,7 +136,21 @@ func (e *Editor) SetLexer(name string) {
 	e.hlVer = -1
 }
 
-func (e *Editor) Mode() Mode   { return e.mode }
+func (e *Editor) Mode() Mode { return e.mode }
+
+// Captures reports whether the editor needs every key (insert/visual mode or
+// a pending operator), so global bindings must not intercept them.
+func (e *Editor) Captures() bool { return e.mode != Normal || e.pending != "" }
+
+// TakeClipboard returns text yanked or deleted since the last call.
+func (e *Editor) TakeClipboard() (string, bool) {
+	if !e.clipDirty {
+		return "", false
+	}
+	e.clipDirty = false
+	return e.clip, true
+}
+
 func (e *Editor) Version() int { return e.version }
 func (e *Editor) Pending() string {
 	p := e.pending
@@ -218,8 +240,12 @@ func clamp(v, lo, hi int) int {
 // HandleKey processes a key press. It returns false when the key is not an
 // editor command so the caller can treat it as a global binding.
 func (e *Editor) HandleKey(k tea.KeyPressMsg) bool {
-	if e.mode == Insert {
+	switch e.mode {
+	case Insert:
 		e.handleInsert(k)
+		return true
+	case Visual, VisualLine:
+		e.handleVisual(k)
 		return true
 	}
 	return e.handleNormal(k)
@@ -230,35 +256,38 @@ func (e *Editor) InsertText(s string) {
 	if !e.inInsert {
 		e.pushUndo()
 	}
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	parts := strings.Split(s, "\n")
-	line := e.lines[e.row]
-	col := min(e.col, len(line))
-	if e.mode == Normal && len(line) > 0 {
-		col = min(col+1, len(line))
+	col := min(e.col, len(e.lines[e.row]))
+	if e.mode == Normal && len(e.lines[e.row]) > 0 {
+		col = min(col+1, len(e.lines[e.row]))
 	}
-	head := append([]rune(nil), line[:col]...)
-	tail := append([]rune(nil), line[col:]...)
-	if len(parts) == 1 {
-		e.lines[e.row] = append(append(head, []rune(parts[0])...), tail...)
-		e.col = col + len([]rune(parts[0]))
-	} else {
-		newLines := make([][]rune, 0, len(parts))
-		newLines = append(newLines, append(head, []rune(parts[0])...))
-		for _, p := range parts[1 : len(parts)-1] {
-			newLines = append(newLines, []rune(p))
-		}
-		last := []rune(parts[len(parts)-1])
-		newLines = append(newLines, append(append([]rune(nil), last...), tail...))
-		e.lines = append(e.lines[:e.row], append(newLines, e.lines[e.row+1:]...)...)
-		e.row += len(parts) - 1
-		e.col = len(last)
-	}
+	e.row, e.col = e.insertAt(e.row, col, s)
 	if e.mode == Normal {
 		e.col = max(0, e.col-1)
 	}
 	e.clampCursor()
 	e.changed()
+}
+
+// insertAt inserts s at (row, col) and returns the position just after it.
+func (e *Editor) insertAt(row, col int, s string) (int, int) {
+	parts := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	line := e.lines[row]
+	head := append([]rune(nil), line[:col]...)
+	tail := append([]rune(nil), line[col:]...)
+	if len(parts) == 1 {
+		r := []rune(parts[0])
+		e.lines[row] = append(append(head, r...), tail...)
+		return row, col + len(r)
+	}
+	newLines := make([][]rune, 0, len(parts))
+	newLines = append(newLines, append(head, []rune(parts[0])...))
+	for _, p := range parts[1 : len(parts)-1] {
+		newLines = append(newLines, []rune(p))
+	}
+	last := []rune(parts[len(parts)-1])
+	newLines = append(newLines, append(append([]rune(nil), last...), tail...))
+	e.lines = append(e.lines[:row], append(newLines, e.lines[row+1:]...)...)
+	return row + len(parts) - 1, len(last)
 }
 
 func (e *Editor) beginInsert() {
@@ -484,56 +513,23 @@ func (e *Editor) handleNormal(k tea.KeyPressMsg) bool {
 		return true
 	}
 
+	if ok, vertical := e.motion(s); ok {
+		e.count = 0
+		e.clampCursor()
+		if !vertical {
+			e.wantCol = e.col
+		}
+		return true
+	}
+
 	line := e.lines[e.row]
 	switch s {
-	case "h", "left", "backspace":
-		e.col = max(0, e.col-e.takeCount())
-	case "l", "right":
-		e.col = min(e.maxCol(), e.col+e.takeCount())
-	case "j", "down":
-		e.moveVert(e.takeCount())
-		return true
-	case "k", "up":
-		e.moveVert(-e.takeCount())
-		return true
-	case "ctrl+d":
-		e.count = 0
-		e.moveVert(max(1, e.lastH/2))
-		e.top = clamp(e.top+max(1, e.lastH/2), 0, max(0, len(e.lines)-1))
-		return true
-	case "ctrl+u":
-		e.count = 0
-		e.moveVert(-max(1, e.lastH/2))
-		e.top = max(0, e.top-max(1, e.lastH/2))
-		return true
-	case "w":
-		for range e.takeCount() {
-			e.row, e.col = e.nextWord(e.row, e.col)
+	case "v", "V":
+		e.mode = Visual
+		if s == "V" {
+			e.mode = VisualLine
 		}
-	case "b":
-		for range e.takeCount() {
-			e.row, e.col = e.prevWord(e.row, e.col)
-		}
-	case "e":
-		for range e.takeCount() {
-			e.row, e.col = e.wordEnd(e.row, e.col)
-		}
-	case "0", "home":
-		e.col = 0
-	case "^":
-		e.col = len(leadingWS(line))
-	case "$", "end":
-		e.col = e.maxCol()
-	case "G":
-		if e.count > 0 {
-			e.row = clamp(e.count-1, 0, len(e.lines)-1)
-		} else {
-			e.row = len(e.lines) - 1
-		}
-		e.count = 0
-		e.col = len(leadingWS(e.lines[e.row]))
-	case "%":
-		e.matchBracket()
+		e.arow, e.acol = e.row, e.col
 	case "g", "d", "c", "y", ">", "<", "r":
 		e.pending = s
 		return true
@@ -654,16 +650,7 @@ func (e *Editor) handlePending(s, text string) {
 	case ">", "<":
 		if s == op {
 			e.pushUndo()
-			for i := e.row; i < min(len(e.lines), e.row+n); i++ {
-				if op == ">" {
-					if len(e.lines[i]) > 0 {
-						e.lines[i] = append([]rune(e.Indent), e.lines[i]...)
-					}
-				} else {
-					ws := leadingWS(e.lines[i])
-					e.lines[i] = e.lines[i][min(len(ws), len([]rune(e.Indent))):]
-				}
-			}
+			e.indentLines(e.row, min(len(e.lines), e.row+n)-1, op == ">")
 			e.col = len(leadingWS(e.lines[e.row]))
 			e.changed()
 		}
@@ -784,6 +771,11 @@ func (e *Editor) deleteToEOL() {
 
 func (e *Editor) setReg(lines []string, linewise bool) {
 	e.reg, e.regLine = lines, linewise
+	e.clip = strings.Join(lines, "\n")
+	if linewise {
+		e.clip += "\n"
+	}
+	e.clipDirty = true
 }
 
 func (e *Editor) yankLines(from, n int) {
@@ -813,15 +805,12 @@ func (e *Editor) paste(after bool) {
 		e.row = at
 		e.col = len(leadingWS(e.lines[at]))
 	} else {
-		line := e.lines[e.row]
 		at := e.col
-		if after && len(line) > 0 {
+		if after && len(e.lines[e.row]) > 0 {
 			at++
 		}
-		r := []rune(e.reg[0])
-		nl := append(append(append([]rune(nil), line[:at]...), r...), line[at:]...)
-		e.lines[e.row] = nl
-		e.col = at + len(r) - 1
+		e.row, e.col = e.insertAt(e.row, at, strings.Join(e.reg, "\n"))
+		e.col = max(0, e.col-1)
 	}
 	e.changed()
 }

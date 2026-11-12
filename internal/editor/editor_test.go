@@ -71,3 +71,55 @@ func TestAutoPairs(t *testing.T) {
 		}
 	})
 }
+
+func TestVisualMode(t *testing.T) {
+	const buf = "def f(a, b):\n    return a + b\n# end"
+	tests := []struct {
+		name     string
+		keys     []string
+		wantText string // buffer after the keys
+		wantClip string // system clipboard contents ("" = untouched)
+		wantMode Mode
+	}{
+		{"v e y copies to word end", []string{"w", "v", "e", "y"}, buf, "f(", Normal},
+		{"v across lines copies inclusive of cursor char", []string{"w", "w", "w", "v", "j", "y"}, buf, "a, b):\n    ret", Normal},
+		{"V copies whole lines with trailing newline", []string{"V", "j", "y"}, buf, "def f(a, b):\n    return a + b\n", Normal},
+		{"o swaps ends before copying", []string{"j", "$", "v", "b", "o", "h", "y"}, buf, "+ ", Normal},
+		{"v d deletes across lines", []string{"w", "v", "j", "d"}, "def eturn a + b\n# end", "f(a, b):\n    r", Normal},
+		{"V d deletes lines", []string{"j", "V", "j", "d"}, "def f(a, b):", "    return a + b\n# end\n", Normal},
+		{"V c replaces lines and inserts", []string{"j", "V", "c"}, "def f(a, b):\n    \n# end", "    return a + b\n", Insert},
+		{"V > indents selection", []string{"V", "j", ">"}, "    def f(a, b):\n        return a + b\n# end", "", Normal},
+		{"esc cancels without copying", []string{"v", "$", "esc"}, buf, "", Normal},
+		{"gg extends selection to top", []string{"G", "V", "g", "g", "y"}, buf, buf + "\n", Normal},
+		{"yy in normal mode also copies", []string{"j", "y", "y"}, buf, "    return a + b\n", Normal},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			e := New()
+			e.SetText(buf)
+			press(e, tc.keys...)
+			if got := e.Text(); got != tc.wantText {
+				t.Errorf("text = %q, want %q", got, tc.wantText)
+			}
+			clip, ok := e.TakeClipboard()
+			if tc.wantClip == "" && ok {
+				t.Errorf("clipboard unexpectedly set to %q", clip)
+			}
+			if tc.wantClip != "" && clip != tc.wantClip {
+				t.Errorf("clipboard = %q, want %q", clip, tc.wantClip)
+			}
+			if e.Mode() != tc.wantMode {
+				t.Errorf("mode = %v, want %v", e.Mode(), tc.wantMode)
+			}
+		})
+	}
+
+	t.Run("charwise multi-line yank pastes back verbatim", func(t *testing.T) {
+		e := New()
+		e.SetText("ab\ncd")
+		press(e, "l", "v", "j", "y", "G", "$", "p")
+		if got := e.Text(); got != "ab\ncdb\ncd" {
+			t.Fatalf("got %q", got)
+		}
+	})
+}

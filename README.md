@@ -74,6 +74,7 @@ Problem diagrams render inline in the Description pane in terminals that support
 | `<space>cl` / `:lang cpp` | change language |
 | `<space>e` | open the solution in `$EDITOR`; reloads when you exit |
 | `i`, `esc`, `hjkl w b e`, `dd yy p`, `u ctrl+r` | vim editing in the Editor and Testcases panes |
+| `v` / `V`, then `y` `d` `c` `>` `<` `o` | visual select by character / line; yanks and deletes also go to the system clipboard, as with LazyVim's `clipboard=unnamedplus` |
 | `[` `]` (pane 6) | switch between Testcases and Result |
 | `enter` (History) | load that entry's code into the editor and show its result; code that would be lost is first saved as a `✎ Draft` entry |
 | `H` / `I` (Description) | reveal the next official hint / open image in viewer |
