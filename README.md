@@ -42,6 +42,8 @@ language = "python3"                              # default language; :lang <slu
 solutions_dir = "~/.local/share/leetbub/solutions" # <id>.<slug>.<ext>
 editor = ""                                       # <space>e; falls back to $VISUAL, $EDITOR, nvim
 auto_pairs = true                                 # auto-close ( [ { " ' `; toggle with <space>up
+images = "auto"                                   # inline images: auto | on | off
+invert_images = true                              # recolor for dark theme; false = original
 
 [leetcode]
 browser = "auto"   # auto | brave-origin | brave | chrome | none
@@ -50,7 +52,11 @@ browser = "auto"   # auto | brave-origin | brave | chrome | none
 model = "anthropic/claude-sonnet-4.5"
 ```
 
-Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/.cache/leetbub` (problem list, descriptions). XDG variables are honored.
+Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/.cache/leetbub` (problem list, descriptions, images). XDG variables are honored.
+
+## Images
+
+Problem diagrams render inline in the Description pane in terminals that support the kitty graphics protocol (Ghostty, kitty, WezTerm). leetbub detects support at startup, or you can force it with `images = "on"`. Images are recolored to the Tokyo Night palette by default, keeping their hues. `<space>ui` toggles that, and `invert_images = false` makes the original colors permanent. In other terminals each image shows as a link. Press `I` in the Description pane (or `<space>pi`) to open an image in the system viewer. Inside tmux, inline images need `set -g allow-passthrough on`.
 
 ## Keys
 
@@ -70,6 +76,6 @@ Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/
 | `i`, `esc`, `hjkl w b e`, `dd yy p`, `u ctrl+r` | vim editing in the Editor and Testcases panes |
 | `[` `]` (pane 6) | switch between Testcases and Result |
 | `enter` / `c` (History) | show that result / load that code |
-| `H` (Description) | reveal the next official hint |
+| `H` / `I` (Description) | reveal the next official hint / open image in viewer |
 | `i` (Tutor) | ask; `<space>ah` hint, `<space>ae` explain the result, `<space>ar` review |
 | `:` | commands: `open`, `lang`, `run`, `submit`, `random`, `filter`, `ask`, `model`, `import`, `login`, `w`, `q`, … |

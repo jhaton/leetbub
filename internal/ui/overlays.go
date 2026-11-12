@@ -295,6 +295,7 @@ func helpLines() []string {
 		sec("[3] Description"),
 		k("j/k ctrl+d/u", "scroll"),
 		k("H", "reveal next official hint"),
+		k("I", "open the problem's image(s) in the system viewer"),
 		"",
 		sec("[4] Tutor"),
 		k("i / enter", "type a message"),

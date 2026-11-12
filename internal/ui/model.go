@@ -109,9 +109,11 @@ type Model struct {
 	q          *leetcode.Question
 	loadingQ   string
 	lang       string
-	descMD     string
+	descMD     string // problem markdown for the AI (images as links)
+	descView   string // markdown rendered in the pane (images as markers)
 	descLines  []string
 	descW      int
+	descVer    int
 	descScroll int
 
 	code       *editor.Editor
@@ -152,6 +154,15 @@ type Model struct {
 	reimported bool
 	spin       int
 	spinning   bool
+
+	// inline images (kitty graphics protocol)
+	images     map[string]*imageState
+	imgWidths  map[string]int
+	qImages    []string // image URLs of the open problem, in order
+	kittyOK    bool
+	cellAspect float64 // cell width / height in pixels
+	kittyIDs   []int   // allocated image ids, oldest first
+	imgVersion int
 }
 
 // ---- messages ----
@@ -211,18 +222,20 @@ type (
 func New(cfg *config.Config, paths config.Paths) *Model {
 	st := store.New(cfg.SolutionsDir, paths.DataDir, paths.CacheDir)
 	m := &Model{
-		cfg:     cfg,
-		paths:   paths,
-		st:      st,
-		agent:   ai.NewClient(cfg.AI.APIKey, cfg.AI.Model, cfg.AI.BaseURL),
-		state:   st.LoadState(),
-		focus:   paneProblems,
-		main:    paneEditor,
-		lang:    cfg.Language,
-		code:    editor.New(),
-		tests:   editor.New(),
-		chats:   map[string]*chatState{},
-		matches: map[int][]int{},
+		cfg:       cfg,
+		paths:     paths,
+		st:        st,
+		agent:     ai.NewClient(cfg.AI.APIKey, cfg.AI.Model, cfg.AI.BaseURL),
+		state:     st.LoadState(),
+		focus:     paneProblems,
+		main:      paneEditor,
+		lang:      cfg.Language,
+		code:      editor.New(),
+		tests:     editor.New(),
+		chats:     map[string]*chatState{},
+		matches:   map[int][]int{},
+		images:    map[string]*imageState{},
+		imgWidths: map[string]int{},
 	}
 	m.tests.RelNumbers = false
 	m.setAutoPairs(cfg.AutoPairs)
@@ -260,7 +273,7 @@ func newInput(prompt, placeholder string) textinput.Model {
 }
 
 func (m *Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{tea.RequestWindowSize}
+	cmds := []tea.Cmd{tea.RequestWindowSize, m.probeTerminal()}
 	_, fetched := m.st.LoadProblems()
 	if len(m.problems) == 0 || time.Since(fetched) > 24*time.Hour {
 		m.loadingList = true

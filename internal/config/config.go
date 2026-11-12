@@ -4,6 +4,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -24,6 +25,8 @@ type Config struct {
 	SolutionsDir string         `toml:"solutions_dir"`
 	Editor       string         `toml:"editor"`
 	AutoPairs    bool           `toml:"auto_pairs"`
+	Images       string         `toml:"images"`
+	InvertImages bool           `toml:"invert_images"`
 	LeetCode     LeetCodeConfig `toml:"leetcode"`
 	AI           AIConfig       `toml:"ai"`
 }
@@ -79,6 +82,12 @@ editor = ""
 # Auto-close brackets and quotes in the editor (toggle with <space>up).
 auto_pairs = true
 
+# Inline images in the description via the kitty graphics protocol
+# (Ghostty, kitty, WezTerm). auto = detect, on = force, off = show links.
+images = "auto"
+# Recolor images for the dark theme; false keeps LeetCode's original white images.
+invert_images = true
+
 [leetcode]
 # Cookies are auto-imported from your browser when these are empty.
 # Env: LEETCODE_SESSION, LEETCODE_CSRFTOKEN
@@ -97,7 +106,8 @@ base_url = "https://openrouter.ai/api/v1"
 // Load reads the config file (creating a commented template when missing)
 // and applies environment overrides and defaults.
 func Load(p Paths) (*Config, error) {
-	cfg := &Config{AutoPairs: true} // defaults survive keys missing from the file
+	// Defaults survive keys missing from the file.
+	cfg := &Config{AutoPairs: true, Images: "auto", InvertImages: true}
 	data, err := os.ReadFile(p.ConfigFile)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -127,6 +137,11 @@ func Load(p Paths) (*Config, error) {
 		cfg.SolutionsDir = filepath.Join(p.DataDir, "solutions")
 	}
 	cfg.SolutionsDir = ExpandHome(cfg.SolutionsDir)
+	switch cfg.Images {
+	case "auto", "on", "off":
+	default:
+		return nil, fmt.Errorf("images = %q: want auto, on, or off", cfg.Images)
+	}
 	if cfg.LeetCode.Browser == "" {
 		cfg.LeetCode.Browser = "auto"
 	}

@@ -376,7 +376,7 @@ func (m *Model) descContent(w int) []string {
 		}
 		return m.welcomeLines()
 	}
-	if m.descW == w && m.descLines != nil {
+	if m.descW == w && m.descVer == m.imgVersion && m.descLines != nil {
 		return m.descLines
 	}
 	q := m.q
@@ -390,7 +390,7 @@ func (m *Model) descContent(w int) []string {
 	if q.Content == "" {
 		out = append(out, sOrange.Render("Premium problem — description unavailable for this account."))
 	} else {
-		out = append(out, renderMarkdown(m.descMD, w)...)
+		out = append(out, m.spliceImages(renderMarkdown(m.descView, w), w)...)
 	}
 	if n := len(q.Hints); n > 0 {
 		shown := min(m.state.HintsShown[q.Slug], n)
@@ -404,7 +404,7 @@ func (m *Model) descContent(w int) []string {
 			out = append(out, sDim.Render(fmt.Sprintf("%d hint(s) hidden — press H (or <space>ph) to reveal one", n-shown)))
 		}
 	}
-	m.descW, m.descLines = w, out
+	m.descW, m.descVer, m.descLines = w, m.imgVersion, out
 	return out
 }
 

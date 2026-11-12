@@ -88,6 +88,7 @@ func buildLeaderTree() *keyNode {
 		),
 		group("p", "problem",
 			act("h", "Reveal hint", (*Model).revealHint),
+			act("i", "Open image", (*Model).openImage),
 			act("o", "Open in browser", (*Model).openBrowser),
 			act("R", "Reload problem", (*Model).reloadProblem),
 			act("s", "Fetch submissions", (*Model).fetchSubmissions),
@@ -102,6 +103,7 @@ func buildLeaderTree() *keyNode {
 		group("u", "ui",
 			act("z", "Zoom pane", func(m *Model) tea.Cmd { m.zoom = !m.zoom; return nil }),
 			act("r", "Toggle relative numbers", func(m *Model) tea.Cmd { m.code.RelNumbers = !m.code.RelNumbers; return nil }),
+			act("i", "Toggle image recolor", (*Model).toggleInvertImages),
 			act("p", "Toggle auto pairs", func(m *Model) tea.Cmd {
 				m.setAutoPairs(!m.code.AutoPairs)
 				state := "off"

@@ -6,10 +6,22 @@ import (
 	"github.com/jhaton/leetbub/internal/editor"
 )
 
+// Update handles a message, then transmits any images the next frame needs.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.onTerminalEvent(msg) {
+		return m, m.syncImages()
+	}
+	_, cmd := m.handle(msg)
+	return m, tea.Batch(cmd, m.syncImages())
+}
+
+func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
+		return m, nil
+	case imageMsg:
+		m.onImage(msg)
 		return m, nil
 	case tea.KeyPressMsg:
 		return m, m.onKey(msg)
@@ -268,6 +280,8 @@ func (m *Model) keyPane(k tea.KeyPressMsg) (tea.Cmd, bool) {
 			m.descScroll = 1 << 30
 		case "H":
 			return m.revealHint(), true
+		case "I":
+			return m.openImage(), true
 		case "o":
 			return m.openBrowser(), true
 		default:

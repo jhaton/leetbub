@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"os/exec"
@@ -264,6 +265,10 @@ func (m *Model) onQuestion(msg questionMsg) tea.Cmd {
 	q := msg.q
 	m.q = q
 	m.descMD = htmlToMarkdown(q.Content)
+	viewHTML, urls, widths := extractImages(q.Content)
+	m.descView = htmlToMarkdown(viewHTML)
+	m.qImages = urls
+	maps.Copy(m.imgWidths, widths)
 	m.descLines, m.descScroll = nil, 0
 
 	lang := m.state.ProblemLang[q.Slug]
@@ -302,7 +307,7 @@ func (m *Model) onQuestion(msg questionMsg) tea.Cmd {
 	if m.focus == paneProblems {
 		m.main = paneEditor
 	}
-	return m.loadSubmissions(true)
+	return tea.Batch(m.loadSubmissions(true), m.fetchImages(urls))
 }
 
 func (m *Model) loadCode() {
@@ -457,8 +462,13 @@ func (m *Model) onConfigEdited(msg configEditedMsg) tea.Cmd {
 	if err != nil {
 		return m.notifyErr("config", err)
 	}
+	invertChanged := cfg.InvertImages != m.cfg.InvertImages
 	m.cfg = cfg
 	m.setAutoPairs(cfg.AutoPairs)
+	if invertChanged {
+		m.reprocessImages()
+	}
+	m.imgVersion++ // images = on/off may have changed
 	m.agent.APIKey, m.agent.Model, m.agent.BaseURL = cfg.AI.APIKey, cfg.AI.Model, strings.TrimRight(cfg.AI.BaseURL, "/")
 	if cfg.LeetCode.Session != "" && cfg.LeetCode.CSRFToken != "" {
 		m.lc.SetAuth(cfg.LeetCode.Session, cfg.LeetCode.CSRFToken)
@@ -1008,6 +1018,16 @@ func (m *Model) showHelp() tea.Cmd {
 	return nil
 }
 
+func (m *Model) toggleInvertImages() tea.Cmd {
+	m.cfg.InvertImages = !m.cfg.InvertImages
+	m.reprocessImages()
+	state := "original colors"
+	if m.cfg.InvertImages {
+		state = "recolored for dark theme"
+	}
+	return m.notify("info", "images: "+state+" (set invert_images in config to persist)")
+}
+
 func (m *Model) quit() tea.Cmd {
 	for _, c := range m.chats {
 		if c.cancel != nil {
@@ -1016,5 +1036,5 @@ func (m *Model) quit() tea.Cmd {
 	}
 	_ = m.saveAll(false)
 	_ = m.st.SaveState(m.state)
-	return tea.Quit
+	return tea.Sequence(m.deleteImages(), tea.Quit)
 }
