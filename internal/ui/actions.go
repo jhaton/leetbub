@@ -309,7 +309,7 @@ func (m *Model) onQuestion(msg questionMsg) tea.Cmd {
 	if m.focus == paneProblems {
 		m.main = paneEditor
 	}
-	return tea.Batch(m.loadSubmissions(true), m.fetchImages(urls), m.restartVoice())
+	return tea.Batch(m.loadSubmissions(true), m.fetchImages(urls))
 }
 
 func (m *Model) loadCode() {

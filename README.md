@@ -58,9 +58,9 @@ Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/
 
 ## Voice tutor (optional)
 
-`<space>av` (or `:voice`) starts a spoken tutor you talk to while you code. It uses NVIDIA's [PersonaPlex](https://research.nvidia.com/labs/adlr/personaplex), a model that listens and talks at the same time, running locally through [personaplex-mlx](https://github.com/mu-hashmi/personaplex-mlx) on Apple Silicon. It's primed with the current problem, your language and your latest result. Switching problems restarts it with the new context. What it says appears in the Tutor pane, and `◉ voice` shows in the status bar while it's live.
+`<space>av` (or `:voice`) starts a spoken tutor you talk to while you code. It uses NVIDIA's [PersonaPlex](https://research.nvidia.com/labs/adlr/personaplex), a model that listens and talks at the same time, running locally through [personaplex-mlx](https://github.com/mu-hashmi/personaplex-mlx) on Apple Silicon. It runs with PersonaPlex's stock teacher prompt ("You are a wise and friendly teacher…"), because longer problem-specific prompts confused it. Tell it which problem you're working on. What it says appears in the Tutor pane, and `◉ voice` shows in the status bar while it's live.
 
-PersonaPlex can't call tools, so it can't read your code. Use the text tutor when you need that. Use headphones, because personaplex-mlx has no echo cancellation.
+PersonaPlex can't call tools, so it can't see the problem or your code. Use the text tutor when you need that. Use headphones, because personaplex-mlx has no echo cancellation.
 
 Setup:
 
