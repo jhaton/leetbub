@@ -309,7 +309,7 @@ func (m *Model) onQuestion(msg questionMsg) tea.Cmd {
 	if m.focus == paneProblems {
 		m.main = paneEditor
 	}
-	return tea.Batch(m.loadSubmissions(true), m.fetchImages(urls))
+	return tea.Batch(m.loadSubmissions(true), m.fetchImages(urls), m.restartVoice())
 }
 
 func (m *Model) loadCode() {
@@ -1023,6 +1023,7 @@ func (m *Model) clearChat() tea.Cmd {
 		slug = m.q.Slug
 	}
 	delete(m.chats, slug)
+	m.voiceEntry = nil
 	return m.notify("info", "chat cleared")
 }
 
@@ -1080,5 +1081,6 @@ func (m *Model) quit() tea.Cmd {
 	}
 	_ = m.saveAll(false)
 	_ = m.st.SaveState(m.state)
+	m.stopVoice()
 	return tea.Sequence(m.deleteImages(), tea.Quit)
 }

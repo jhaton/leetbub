@@ -18,6 +18,7 @@ import (
 	"github.com/jhaton/leetbub/internal/editor"
 	"github.com/jhaton/leetbub/internal/leetcode"
 	"github.com/jhaton/leetbub/internal/store"
+	"github.com/jhaton/leetbub/internal/voice"
 )
 
 type pane int
@@ -174,6 +175,14 @@ type Model struct {
 	cellAspect float64 // cell width / height in pixels
 	kittyIDs   []int   // allocated image ids, oldest first
 	imgVersion int
+
+	// optional PersonaPlex voice tutor
+	voice      *voice.Session
+	voiceGen   int
+	voiceSlug  string
+	voiceState string // "", "loading", "live"
+	voiceEntry *chatEntry
+	voiceLast  time.Time
 }
 
 // ---- messages ----
@@ -308,6 +317,10 @@ func (m *Model) chat() *chatState {
 	if m.q != nil {
 		slug = m.q.Slug
 	}
+	return m.chatFor(slug)
+}
+
+func (m *Model) chatFor(slug string) *chatState {
 	c, ok := m.chats[slug]
 	if !ok {
 		c = &chatState{follow: true}
@@ -317,7 +330,7 @@ func (m *Model) chat() *chatState {
 }
 
 func (m *Model) busy() bool {
-	if m.running != "" || m.loadingQ != "" || m.loadingList {
+	if m.running != "" || m.loadingQ != "" || m.loadingList || m.voiceState == "loading" {
 		return true
 	}
 	for _, c := range m.chats {

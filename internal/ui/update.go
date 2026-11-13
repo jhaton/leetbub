@@ -71,6 +71,8 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onAIClosed(msg)
 	case listsMsg:
 		return m, m.onLists(msg)
+	case voiceMsg:
+		return m, m.onVoice(msg)
 	case listDetailMsg:
 		return m, m.onListDetail(msg)
 	case editorDoneMsg:

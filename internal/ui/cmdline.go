@@ -63,6 +63,13 @@ func init() {
 		}},
 		{"apply", "", "apply the tutor's last code block", func(m *Model, _ string) tea.Cmd { return m.applyCodeBlock() }},
 		{"clear", "", "clear the tutor chat", func(m *Model, _ string) tea.Cmd { return m.clearChat() }},
+		{"voice", "[stop]", "start or stop the PersonaPlex voice tutor", func(m *Model, a string) tea.Cmd {
+			if a == "stop" {
+				m.stopVoice()
+				return nil
+			}
+			return m.toggleVoice()
+		}},
 		{"reset", "", "reset code to the template", func(m *Model, _ string) tea.Cmd { return m.confirmReset() }},
 		{"edit", "", "open code in $EDITOR", func(m *Model, _ string) tea.Cmd { return m.openExternal() }},
 		{"import", "[auto|brave-origin|brave|chrome]", "import LeetCode cookies from a browser", func(m *Model, a string) tea.Cmd {

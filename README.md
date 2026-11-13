@@ -56,6 +56,31 @@ Values in the config file win over environment variables. These variables only f
 
 Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/.cache/leetbub` (problem list, descriptions, images). XDG variables are honored.
 
+## Voice tutor (optional)
+
+`<space>av` (or `:voice`) starts a spoken tutor you talk to while you code. It uses NVIDIA's [PersonaPlex](https://research.nvidia.com/labs/adlr/personaplex), a model that listens and talks at the same time, running locally through [personaplex-mlx](https://github.com/mu-hashmi/personaplex-mlx) on Apple Silicon. It's primed with the current problem, your language and your latest result. Switching problems restarts it with the new context. What it says appears in the Tutor pane, and `◉ voice` shows in the status bar while it's live.
+
+PersonaPlex can't call tools, so it can't read your code. Use the text tutor when you need that. Use headphones, because personaplex-mlx has no echo cancellation.
+
+Setup:
+
+```sh
+git clone https://github.com/mu-hashmi/personaplex-mlx ~/github/mu-hashmi/personaplex-mlx
+cd ~/github/mu-hashmi/personaplex-mlx
+uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python -e .
+.venv/bin/hf auth login   # after accepting https://huggingface.co/nvidia/personaplex-7b-v1
+```
+
+Then add this to `config.toml`:
+
+```toml
+[voice]
+command = "~/github/mu-hashmi/personaplex-mlx/.venv/bin/python -m personaplex_mlx.local -q 8"
+voice = "NATM1"   # NATF0-3, NATM0-3, VARF0-4, VARM0-4
+```
+
+Use `-q 8`: 4-bit weights make its speech incoherent. The 8-bit model needs about 10 GB of memory.
+
 ## Images
 
 Problem diagrams render inline in the Description pane in terminals that support the kitty graphics protocol (Ghostty, kitty, WezTerm). leetbub detects support at startup, or you can force it with `images = "on"`. Images are recolored to the Tokyo Night palette by default, keeping their hues. `<space>ui` toggles that, and `invert_images = false` makes the original colors permanent. In other terminals each image shows as a link. Press `I` in the Description pane (or `<space>pi`) to open an image in the system viewer. Inside tmux, inline images need `set -g allow-passthrough on`.

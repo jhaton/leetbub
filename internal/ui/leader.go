@@ -87,6 +87,7 @@ func buildLeaderTree() *keyNode {
 			act("x", "Clear chat", (*Model).clearChat),
 			act("s", "Stop response", (*Model).stopChat),
 			act("m", "Set model", (*Model).promptModel),
+			act("v", "Voice tutor (PersonaPlex) on/off", (*Model).toggleVoice),
 		),
 		group("p", "problem",
 			act("h", "Reveal hint", (*Model).revealHint),

@@ -29,6 +29,24 @@ type Config struct {
 	InvertImages bool           `toml:"invert_images"`
 	LeetCode     LeetCodeConfig `toml:"leetcode"`
 	AI           AIConfig       `toml:"ai"`
+	Voice        VoiceConfig    `toml:"voice"`
+}
+
+// VoiceConfig enables the optional PersonaPlex voice tutor.
+type VoiceConfig struct {
+	// Command runs personaplex-mlx's local mode; leetbub appends --voice and
+	// --text-prompt. Empty disables voice.
+	Command string `toml:"command"`
+	Voice   string `toml:"voice"`
+}
+
+// VoiceCommand returns the voice command split into argv with ~ expanded.
+func (c *Config) VoiceCommand() []string {
+	f := strings.Fields(c.Voice.Command)
+	if len(f) > 0 {
+		f[0] = ExpandHome(f[0])
+	}
+	return f
 }
 
 type LeetCodeConfig struct {
@@ -104,6 +122,13 @@ browser = "auto"
 api_key = ""
 # model = "anthropic/claude-sonnet-4.5"
 # base_url = "https://openrouter.ai/api/v1"
+
+[voice]
+# Optional voice tutor (<space>av) using PersonaPlex through personaplex-mlx:
+# https://github.com/mu-hashmi/personaplex-mlx. Use headphones: no echo cancellation.
+# command = "~/github/mu-hashmi/personaplex-mlx/.venv/bin/python -m personaplex_mlx.local -q 8"
+# Voice preset: NATF0-3, NATM0-3, VARF0-4, VARM0-4.
+# voice = "NATM1"
 `
 
 // Load reads the config file (creating a commented template when missing),
@@ -153,6 +178,9 @@ func Load(p Paths) (*Config, error) {
 	}
 	if cfg.AI.BaseURL == "" {
 		cfg.AI.BaseURL = DefaultBaseURL
+	}
+	if cfg.Voice.Voice == "" {
+		cfg.Voice.Voice = "NATM1"
 	}
 	return cfg, nil
 }
