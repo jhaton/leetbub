@@ -179,10 +179,10 @@ type Model struct {
 	// optional PersonaPlex voice tutor
 	voice      *voice.Session
 	voiceGen   int
-	voiceSlug  string // problem whose chat holds voiceEntry
 	voiceState string // "", "loading", "live"
-	voiceEntry *chatEntry
-	voiceLast  time.Time
+	voiceName  string // preset of the current session
+	// stopped sessions that may still be shutting down; quit waits for them
+	voiceRetired []*voice.Session
 }
 
 // ---- messages ----

@@ -63,12 +63,17 @@ func init() {
 		}},
 		{"apply", "", "apply the tutor's last code block", func(m *Model, _ string) tea.Cmd { return m.applyCodeBlock() }},
 		{"clear", "", "clear the tutor chat", func(m *Model, _ string) tea.Cmd { return m.clearChat() }},
-		{"voice", "[stop]", "start or stop the PersonaPlex voice tutor", func(m *Model, a string) tea.Cmd {
-			if a == "stop" {
+		{"voice", "[stop|pick|random|NATF2…]", "voice tutor: toggle, stop, audition voices, or start with a voice", func(m *Model, a string) tea.Cmd {
+			switch a {
+			case "":
+				return m.toggleVoice()
+			case "stop":
 				m.stopVoice()
 				return nil
+			case "pick":
+				return m.pickVoice()
 			}
-			return m.toggleVoice()
+			return m.startVoice(a)
 		}},
 		{"reset", "", "reset code to the template", func(m *Model, _ string) tea.Cmd { return m.confirmReset() }},
 		{"edit", "", "open code in $EDITOR", func(m *Model, _ string) tea.Cmd { return m.openExternal() }},

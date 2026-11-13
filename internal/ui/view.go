@@ -456,9 +456,6 @@ func (m *Model) chatLines(w int) []string {
 			} else {
 				lines = append(lines, renderMarkdown(e.text, w)...)
 			}
-		case "voice":
-			lines = append(lines, sMagenta.Render("◉ voice tutor"))
-			lines = append(lines, strings.Split(ansi.Wrap(sFg.Render(e.text), w-2, " "), "\n")...)
 		case "tool":
 			lines = append(lines, sDim.Render("  ⚙ "+e.text))
 		case "error":
@@ -504,12 +501,6 @@ func (m *Model) viewChat(w, h int, focused bool) string {
 		body = append(body, sDim.Render("› i to ask · <space>a ai menu"))
 	}
 	title := m.mainTabs(paneChat, focused)
-	switch m.voiceState {
-	case "loading":
-		title += sDim.Render(m.spinner()+" voice") + " "
-	case "live":
-		title += sRed.Render("◉ voice") + " "
-	}
 	if c.streaming {
 		title += sMagenta.Render(m.spinner()) + " "
 	}
@@ -639,7 +630,7 @@ func (m *Model) statusBar() string {
 	}
 	right := sOrange.Render(m.lang) + sDim.Render(" │ ") + user + " "
 	if m.voiceState == "live" {
-		right = sRed.Render("◉ voice") + sDim.Render(" │ ") + right
+		right = sRed.Render("◉ "+m.voiceName) + sDim.Render(" │ ") + right
 	}
 
 	hints := m.hints()

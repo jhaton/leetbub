@@ -127,8 +127,9 @@ api_key = ""
 # Optional voice tutor (<space>av) using PersonaPlex through personaplex-mlx:
 # https://github.com/mu-hashmi/personaplex-mlx. Use headphones: no echo cancellation.
 # command = "~/github/mu-hashmi/personaplex-mlx/.venv/bin/python -m personaplex_mlx.local -q 8"
-# Voice preset: NATF0-3, NATM0-3, VARF0-4, VARM0-4.
-# voice = "NATM1"
+# Voice preset: random (a different one each start), or NATF0-3, NATM0-3,
+# VARF0-4, VARM0-4. Audition them with <space>vp.
+# voice = "random"
 `
 
 // Load reads the config file (creating a commented template when missing),
@@ -180,7 +181,7 @@ func Load(p Paths) (*Config, error) {
 		cfg.AI.BaseURL = DefaultBaseURL
 	}
 	if cfg.Voice.Voice == "" {
-		cfg.Voice.Voice = "NATM1"
+		cfg.Voice.Voice = "random"
 	}
 	return cfg, nil
 }

@@ -1023,7 +1023,6 @@ func (m *Model) clearChat() tea.Cmd {
 		slug = m.q.Slug
 	}
 	delete(m.chats, slug)
-	m.voiceEntry = nil
 	return m.notify("info", "chat cleared")
 }
 
@@ -1081,6 +1080,6 @@ func (m *Model) quit() tea.Cmd {
 	}
 	_ = m.saveAll(false)
 	_ = m.st.SaveState(m.state)
-	m.stopVoice()
+	m.closeVoice() // wait so the model never outlives leetbub
 	return tea.Sequence(m.deleteImages(), tea.Quit)
 }

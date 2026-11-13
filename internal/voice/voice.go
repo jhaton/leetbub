@@ -1,7 +1,6 @@
 // Package voice runs an external full-duplex voice model (PersonaPlex via
 // personaplex-mlx's local mode) as a child process. The child owns the
-// microphone and speakers; leetbub only supplies the prompt and reads the
-// model's spoken text from stdout.
+// microphone and speakers; leetbub only starts, monitors and stops it.
 package voice
 
 import (
@@ -9,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"os/exec"
 	"strings"
 	"sync"
@@ -20,13 +20,11 @@ type EventKind int
 
 const (
 	EventReady EventKind = iota // model loaded, audio streaming
-	EventText                   // a piece of what the model is saying
 	EventExit                   // process ended; Err is set unless stopped
 )
 
 type Event struct {
 	Kind EventKind
-	Text string
 	Err  error
 }
 
@@ -34,14 +32,15 @@ type Session struct {
 	cmd     *exec.Cmd
 	events  chan Event
 	stopped chan struct{}
+	done    chan struct{} // closed once the process has been reaped
 	once    sync.Once
 
 	mu     sync.Mutex
 	stderr []string // last lines, for error reports
 }
 
-// Start launches argv plus --voice and --text-prompt. stdout must not be a
-// TTY so personaplex-mlx prints raw text tokens.
+// Start launches argv plus --voice and --text-prompt. The model's text output
+// is discarded (stdout goes to the null device).
 func Start(argv []string, voiceName, prompt string) (*Session, error) {
 	if len(argv) == 0 {
 		return nil, errors.New("voice command is empty")
@@ -50,10 +49,6 @@ func Start(argv []string, voiceName, prompt string) (*Session, error) {
 	cmd := exec.Command(argv[0], args...)
 	// Own process group so Stop reaches the multiprocessing children too.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		return nil, err
@@ -61,14 +56,14 @@ func Start(argv []string, voiceName, prompt string) (*Session, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	s := &Session{cmd: cmd, events: make(chan Event, 256), stopped: make(chan struct{})}
+	s := &Session{cmd: cmd, events: make(chan Event, 4), stopped: make(chan struct{}), done: make(chan struct{})}
 
-	var wg sync.WaitGroup
-	wg.Go(func() { s.readText(stdout) })
-	wg.Go(func() { s.readLogs(stderr) })
 	go func() {
-		wg.Wait()
+		s.readLogs(stderr) // returns when the process closes stderr
 		err := cmd.Wait()
+		// Reap any multiprocessing workers that outlived the main process.
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		close(s.done)
 		select {
 		case <-s.stopped:
 			err = nil
@@ -86,16 +81,13 @@ func Start(argv []string, voiceName, prompt string) (*Session, error) {
 
 func (s *Session) Events() <-chan Event { return s.events }
 
-func (s *Session) readText(r io.Reader) {
-	buf := make([]byte, 4096)
-	for {
-		n, err := r.Read(buf)
-		if n > 0 {
-			s.events <- Event{Kind: EventText, Text: string(buf[:n])}
-		}
-		if err != nil {
-			return
-		}
+// Exited reports whether the process has been reaped.
+func (s *Session) Exited() bool {
+	select {
+	case <-s.done:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -137,8 +129,39 @@ func (s *Session) Stop() {
 		pgid := -s.cmd.Process.Pid
 		_ = syscall.Kill(pgid, syscall.SIGINT)
 		go func() {
-			time.Sleep(3 * time.Second)
-			_ = syscall.Kill(pgid, syscall.SIGKILL)
+			select {
+			case <-s.done:
+			case <-time.After(3 * time.Second):
+				_ = syscall.Kill(pgid, syscall.SIGKILL)
+			}
 		}()
 	})
+}
+
+// Close stops the session and waits up to two seconds for it to exit before
+// killing it, so nothing outlives leetbub (used on quit).
+func (s *Session) Close() {
+	s.Stop()
+	select {
+	case <-s.done:
+	case <-time.After(2 * time.Second):
+		_ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL)
+	}
+}
+
+// Voices are PersonaPlex's bundled voice presets: NAT* are natural
+// conversational voices, VAR* a wider variety; F/M female/male.
+var Voices = []string{
+	"NATF0", "NATF1", "NATF2", "NATF3",
+	"NATM0", "NATM1", "NATM2", "NATM3",
+	"VARF0", "VARF1", "VARF2", "VARF3", "VARF4",
+	"VARM0", "VARM1", "VARM2", "VARM3", "VARM4",
+}
+
+// Resolve maps "random" (or "") to a random preset and passes others through.
+func Resolve(name string) string {
+	if name == "" || strings.EqualFold(name, "random") {
+		return Voices[rand.IntN(len(Voices))]
+	}
+	return strings.ToUpper(name)
 }

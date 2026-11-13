@@ -58,7 +58,7 @@ Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/
 
 ## Voice tutor (optional)
 
-`<space>av` (or `:voice`) starts a spoken tutor you talk to while you code. It uses NVIDIA's [PersonaPlex](https://research.nvidia.com/labs/adlr/personaplex), a model that listens and talks at the same time, running locally through [personaplex-mlx](https://github.com/mu-hashmi/personaplex-mlx) on Apple Silicon. It runs with PersonaPlex's stock teacher prompt ("You are a wise and friendly teacher…"), because longer problem-specific prompts confused it. Tell it which problem you're working on. What it says appears in the Tutor pane, and `◉ voice` shows in the status bar while it's live.
+`<space>vv` (or `:voice`) starts a voice-only tutor you talk to while you code. It uses NVIDIA's [PersonaPlex](https://research.nvidia.com/labs/adlr/personaplex), a model that listens and talks at the same time, running locally through [personaplex-mlx](https://github.com/mu-hashmi/personaplex-mlx) on Apple Silicon. It runs with PersonaPlex's stock teacher prompt ("You are a wise and friendly teacher…"), because longer problem-specific prompts confused it. Tell it which problem you're working on. It doesn't show text and doesn't touch the Tutor pane. The status bar shows `◉ <voice>` while it's live. Each start picks a random voice. Use `<space>vp` (or `:voice pick`) to audition the 18 presets and restart with the one you choose, then put your favorite in `voice`.
 
 PersonaPlex can't call tools, so it can't see the problem or your code. Use the text tutor when you need that. Use headphones, because personaplex-mlx has no echo cancellation.
 
@@ -76,7 +76,7 @@ Then add this to `config.toml`:
 ```toml
 [voice]
 command = "~/github/mu-hashmi/personaplex-mlx/.venv/bin/python -m personaplex_mlx.local -q 8"
-voice = "NATM1"   # NATF0-3, NATM0-3, VARF0-4, VARM0-4
+voice = "random"  # or a favorite: NATF0-3, NATM0-3, VARF0-4, VARM0-4
 ```
 
 Use `-q 8`: 4-bit weights make its speech incoherent. The 8-bit model needs about 10 GB of memory.
