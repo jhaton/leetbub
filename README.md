@@ -62,24 +62,25 @@ Other data lives in `~/.local/share/leetbub` (history, testcases, state) and `~/
 
 PersonaPlex can't call tools, so it can't see the problem or your code. Use the text tutor when you need that. Use headphones, because personaplex-mlx has no echo cancellation.
 
-Setup:
+Setup, from the repo root:
 
 ```sh
-git clone https://github.com/mu-hashmi/personaplex-mlx ~/github/mu-hashmi/personaplex-mlx
-cd ~/github/mu-hashmi/personaplex-mlx
-uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python -e .
-.venv/bin/hf auth login   # after accepting https://huggingface.co/nvidia/personaplex-7b-v1
+./scripts/setup-voice.sh
 ```
 
-Then add this to `config.toml`:
+The script:
+
+- clones [personaplex-mlx](https://github.com/mu-hashmi/personaplex-mlx) into `.personaplex/` in this repo (git-ignored) and creates its Python 3.12 environment with `uv`
+- checks that you can access NVIDIA's gated weights. If you can't, it walks you through accepting the [license](https://huggingface.co/nvidia/personaplex-7b-v1) and logging in to Hugging Face.
+- adds a `[voice]` section to `config.toml`. If you already have one, it prints the `command` line to use instead.
+
+It's safe to re-run. The 8-bit model needs about 10 GB of memory. The first start downloads about 16 GB of weights into `~/.cache/huggingface`. leetbub runs it with `-q 8`, because 4-bit weights make its speech incoherent. The resulting section looks like this:
 
 ```toml
 [voice]
-command = "~/github/mu-hashmi/personaplex-mlx/.venv/bin/python -m personaplex_mlx.local -q 8"
+command = "/path/to/leetbub/.personaplex/.venv/bin/python -m personaplex_mlx.local -q 8"
 voice = "random"  # or a favorite: NATF0-3, NATM0-3, VARF0-4, VARM0-4
 ```
-
-Use `-q 8`: 4-bit weights make its speech incoherent. The 8-bit model needs about 10 GB of memory.
 
 ## Images
 
